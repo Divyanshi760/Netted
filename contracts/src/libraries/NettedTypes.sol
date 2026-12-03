@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 enum MemberStatus { None, Active, AtRisk, InDefault, Exited }
 enum IOUState { None, Open, Settled, Cleared, Defaulted, Cancelled, WrittenOff }
-enum SwapKind { None, Liquidation }   // kept as an enum so other swap kinds could be added later
+enum SwapKind { None, Liquidation }
 
 struct Member {
     MemberStatus status;
@@ -34,6 +34,16 @@ struct Reduction {
     uint256 amount;
 }
 
+struct IOUAuth {
+    address debtor;
+    address creditor;
+    uint256 amount;
+    uint64 dueAt;
+    bytes32 refHash;
+    uint256 nonce;
+    uint64 expiry;
+}
+
 struct Round {
     bytes32 bestHash;           // keccak256(abi.encode(Reduction[]))
     uint256 bestScore;          // total LUSD reduced
@@ -55,7 +65,7 @@ struct Params {
     uint256 solverRewardPerRound;  // (100000) 0.10 LUSD to the winning solver of each finalized round
     uint256 minScoreForReward;     // (1_000000) no reward for clearing less than 1 LUSD in a round
     uint16  maxChunkBps;           // (3400) a liquidation swap sells at most 34% of seized at once
-    uint64  liquidationCooldown;   // (10) seconds between liquidation swaps per member (well under the 15 s agent tick, allowing for block-time jitter)
+    uint64  liquidationCooldown;   // (10) seconds between liquidation swaps per member
     uint16  maxSlippageBps;        // (300) minOut must be >= spot quote * (1 - 3%)
     uint256 minIOUAmount;          // (10000) 0.01 LUSD: no dust IOUs
     uint16  maxOpenPerDebtor;      // (64) bounds the loop in declareDefault and distributeRecovery

@@ -1,6 +1,7 @@
 # Private project specs and local runtime state
 /docs/
 /data/
+/hedera-spike/
 /broadcast/
 .agents/
 .codex/
@@ -11,6 +12,8 @@
 # Environment variables and local package credentials
 .env
 .env.*
+*.env
+*.env.*
 !.env.example
 .envrc
 .npmrc
