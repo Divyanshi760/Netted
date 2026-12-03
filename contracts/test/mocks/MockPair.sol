@@ -19,4 +19,9 @@ contract MockPair is ISaucerPair {
     function getReserves() external view override returns (uint112, uint112, uint32) {
         return (reserve0, reserve1, uint32(block.timestamp % (uint256(type(uint32).max) + 1)));
     }
+
+    function setReserves(uint112 reserve0_, uint112 reserve1_) external {
+        reserve0 = reserve0_;
+        reserve1 = reserve1_;
+    }
 }

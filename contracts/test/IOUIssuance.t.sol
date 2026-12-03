@@ -30,10 +30,6 @@ contract IOUHarness is Netted {
         return _hashIOUAuth(auth);
     }
 
-    function getIOU(uint256 id) external view returns (IOU memory) {
-        return ious[id];
-    }
-
     function setStatus(address account, MemberStatus status) external {
         members[account].status = status;
     }

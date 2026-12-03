@@ -33,7 +33,7 @@ contract NettedHarness is Netted {
     }
 
     function setPair(address newPair) external {
-        pair = MockPair(newPair);
+        _setPair(newPair);
     }
 
     function membershipCounts(address account) external view returns (uint256, uint256) {

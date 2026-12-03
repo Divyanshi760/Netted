@@ -5,6 +5,14 @@ script = "script"
 solc_version = "0.8.24"
 evm_version = "paris"
 optimizer = true
+optimizer_runs = 1
 via_ir = true
+bytecode_hash = "none"
+cbor_metadata = false
 allow_paths = ["../node_modules"]
 remappings = ["@openzeppelin/=../node_modules/@openzeppelin/"]
+
+[invariant]
+runs = 64
+depth = 96
+fail_on_revert = true
