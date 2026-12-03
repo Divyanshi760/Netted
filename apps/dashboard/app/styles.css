@@ -1,0 +1,14 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+}
+
+main {
+  max-width: 48rem;
+  margin: 12vh auto;
+  padding-inline: 1.5rem;
+}
+
+p {
+  line-height: 1.6;
+}
