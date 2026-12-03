@@ -9,9 +9,15 @@
   "scripts": {
     "build": "pnpm -r build",
     "test": "pnpm -r test",
-    "build:contracts": "forge build --root contracts"
+    "build:contracts": "forge build --root contracts",
+    "export:abis": "pnpm build:contracts && node --import tsx scripts/export-abis.ts",
+    "create:tokens": "node --import tsx scripts/create-tokens.ts",
+    "create:pool": "node --import tsx services/netted-agent/scripts/create-pool.ts"
   },
   "devDependencies": {
-    "@openzeppelin/contracts": "5.4.0"
+    "@hashgraph/sdk": "2.75.0",
+    "@openzeppelin/contracts": "5.4.0",
+    "tsx": "4.23.0",
+    "viem": "2.57.16"
   }
 }

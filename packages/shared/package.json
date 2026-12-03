@@ -12,10 +12,14 @@
       "types": "./dist/service.d.ts",
       "default": "./dist/service.js"
     },
-    "./service-env": "./dist/service-env.js"
+    "./service-env": "./dist/service-env.js",
+    "./abis/Netted": {
+      "types": "./dist/abis/Netted.d.ts",
+      "default": "./dist/abis/Netted.js"
+    }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json"
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.abis.json"
   },
   "dependencies": {
     "zod": "3.25.76",
