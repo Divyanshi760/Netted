@@ -1,0 +1,56 @@
+# Private project specs and local runtime state
+/docs/
+/data/
+/broadcast/
+.agents/
+.codex/
+.aws/
+.ssh/
+.gnupg/
+
+# Environment variables and local package credentials
+.env
+.env.*
+!.env.example
+.envrc
+.npmrc
+.netrc
+.pypirc
+
+# Private keys, wallet files, and service credentials
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.kdbx
+id_rsa*
+id_ed25519*
+agent-keys.*
+agent_keys.*
+credentials.*
+secrets.*
+service-account*.json
+keystore/
+secrets/
+
+# Dependencies, builds, and test output
+node_modules/
+.pnpm-store/
+.next/
+.vercel/
+.turbo/
+dist/
+build/
+out/
+cache/
+.cache/
+coverage/
+*.tsbuildinfo
+*.log
+
+# Local editor and OS files
+.DS_Store
+.idea/
+.vscode/
