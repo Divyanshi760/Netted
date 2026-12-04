@@ -1,0 +1,13 @@
+#!/bin/sh
+# Secret scan on staged changes before they reach git history.
+# Enable once with:  git config core.hooksPath .githooks  (pnpm install does this via "prepare")
+if command -v gitleaks >/dev/null 2>&1; then
+  if ! gitleaks protect --staged --redact --no-banner; then
+    echo
+    echo "gitleaks: a potential secret was found in staged changes. Commit blocked."
+    echo "Review the finding above. If it is a false positive, scope a .gitleaksignore entry."
+    exit 1
+  fi
+else
+  echo "pre-commit: gitleaks not installed, skipping secret scan (brew install gitleaks / https://github.com/gitleaks/gitleaks)."
+fi

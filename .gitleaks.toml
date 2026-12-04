@@ -1,0 +1,12 @@
+# gitleaks config. Keep the full default ruleset; only carve out confirmed-public values.
+[extend]
+useDefault = true
+
+# The EIP-712 IOUAuth typehash is keccak256 of the type string, verified with
+#   cast keccak "IOUAuth(address debtor,address creditor,uint256 amount,uint64 dueAt,bytes32 refHash,uint256 nonce,uint64 expiry)"
+#   == 0xec4277035b9641d8af7c3f81cf7ab0dcea28f9727786715d59c8bc0cae40d510
+# It is a public constant, not a secret. Allowlisted by EXACT value only — not by the
+# 0x+64-hex pattern — so any other 64-hex value (e.g. a leaked private key) still fails.
+[[allowlists]]
+description = "Public EIP-712 IOUAuth typehash (keccak of the type string; not a secret)"
+regexes = ['''0xec4277035b9641d8af7c3f81cf7ab0dcea28f9727786715d59c8bc0cae40d510''']

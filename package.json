@@ -9,6 +9,8 @@
   "scripts": {
     "build": "pnpm -r build",
     "test": "pnpm -r test",
+    "check": "pnpm -r build && pnpm -r test && forge test --root contracts",
+    "prepare": "git config core.hooksPath .githooks || true",
     "build:contracts": "forge build --root contracts",
     "export:abis": "pnpm build:contracts && node --import tsx scripts/export-abis.ts",
     "create:tokens": "node --import tsx scripts/create-tokens.ts",
