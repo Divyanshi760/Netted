@@ -32,3 +32,13 @@ export {
 } from './strategy.js';
 
 export { newCashNeeded } from './newcash.js';
+export {
+  runStress,
+  peakDeficit,
+  pDefault,
+  cascade,
+  bridgeEffect,
+  type StressInput,
+  type StressIOU,
+  type StressResult,
+} from './stress.js';
