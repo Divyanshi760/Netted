@@ -20,3 +20,4 @@ export { retry, withRpcRetry, RpcUnavailableError } from "./rpc.js";
 export type { RetryOptions } from "./rpc.js";
 export { forecast, type Schedule } from './demand-forecast.js';
 export { volatility, type Sample } from './volatility.js';
+export { ENS_UPDATED, type EnsUpdated } from './relay-events.js';

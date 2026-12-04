@@ -4,6 +4,11 @@ import { streamSSE } from 'hono/streaming';
 import pino from 'pino';
 import { loadConfig } from './config.js';
 
+// Re-exported so services can build their own HTTP app without depending on hono directly.
+export { streamSSE } from 'hono/streaming';
+export { Hono } from 'hono';
+export { serve } from '@hono/node-server';
+
 export function startService(source: string, defaultPort: number, configure?: (app: Hono) => void, explicitPort?: number) {
   const { PORT } = loadConfig();
   const port = explicitPort ?? PORT ?? defaultPort;
