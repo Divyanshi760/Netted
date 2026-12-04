@@ -91,16 +91,50 @@ importers:
         version: 5.8.3
 
   packages/x402-iou:
+    dependencies:
+      '@netted/shared':
+        specifier: workspace:*
+        version: link:../shared
+      viem:
+        specifier: 2.57.16
+        version: 2.57.16(typescript@5.8.3)(zod@3.25.76)
+      zod:
+        specifier: 3.25.76
+        version: 3.25.76
     devDependencies:
+      '@types/node':
+        specifier: 20.19.0
+        version: 20.19.0
       typescript:
         specifier: 5.8.3
         version: 5.8.3
 
   services/agents:
     dependencies:
+      '@hashgraph/sdk':
+        specifier: 2.75.0
+        version: 2.75.0(bn.js@5.2.5)(react-native@0.88.1(@babel/core@7.29.17)(@types/react@19.3.3)(react@19.3.1))
+      '@netted/graph':
+        specifier: workspace:*
+        version: link:../../packages/graph
+      '@netted/netted-agent':
+        specifier: workspace:*
+        version: link:../netted-agent
       '@netted/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@netted/x402-iou':
+        specifier: workspace:*
+        version: link:../../packages/x402-iou
+      hono:
+        specifier: ^4.10.0
+        version: 4.13.23
+      viem:
+        specifier: 2.57.16
+        version: 2.57.16(typescript@5.8.3)(zod@3.25.76)
+      zod:
+        specifier: 3.25.76
+        version: 3.25.76
     devDependencies:
       '@types/node':
         specifier: 20.19.0
@@ -146,9 +180,24 @@ importers:
 
   services/netted-agent:
     dependencies:
+      '@hashgraph/sdk':
+        specifier: 2.75.0
+        version: 2.75.0(bn.js@5.2.5)(react-native@0.88.1(@babel/core@7.29.17)(@types/react@19.3.3)(react@19.3.1))
+      '@netted/graph':
+        specifier: workspace:*
+        version: link:../../packages/graph
       '@netted/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      hono:
+        specifier: ^4.10.0
+        version: 4.13.23
+      viem:
+        specifier: 2.57.16
+        version: 2.57.16(typescript@5.8.3)(zod@3.25.76)
+      zod:
+        specifier: 3.25.76
+        version: 3.25.76
     devDependencies:
       '@types/node':
         specifier: 20.19.0
@@ -162,9 +211,18 @@ importers:
 
   services/solver:
     dependencies:
+      '@netted/graph':
+        specifier: workspace:*
+        version: link:../../packages/graph
       '@netted/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      hono:
+        specifier: ^4.10.0
+        version: 4.13.23
+      viem:
+        specifier: 2.57.16
+        version: 2.57.16(typescript@5.8.3)(zod@3.25.76)
     devDependencies:
       '@types/node':
         specifier: 20.19.0
