@@ -14,11 +14,13 @@
   },
   "dependencies": {
     "@netted/shared": "workspace:*",
+    "@x402/core": "2.32.0",
+    "@x402/hedera": "2.32.0",
     "viem": "2.57.16",
     "zod": "3.25.76"
   },
   "devDependencies": {
-    "typescript": "5.8.3",
-    "@types/node": "20.19.0"
+    "@types/node": "20.19.0",
+    "typescript": "5.8.3"
   }
 }
