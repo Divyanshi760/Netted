@@ -7,10 +7,18 @@
     "dev": "node --import @netted/shared/service-env --watch --import tsx src/index.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node --import @netted/shared/service-env dist/index.js",
-    "test": "node --test"
+    "exp": "node --import tsx src/experiments/run.ts",
+    "test": "node --import tsx --test test/*.test.ts"
   },
   "dependencies": {
-    "@netted/shared": "workspace:*"
+    "@netted/graph": "workspace:*",
+    "@netted/shared": "workspace:*",
+    "viem": "2.57.16",
+    "@netted/x402-iou": "workspace:*",
+    "hono": "^4.10.0",
+    "zod": "3.25.76",
+    "@hashgraph/sdk": "2.75.0",
+    "@netted/netted-agent": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "20.19.0",

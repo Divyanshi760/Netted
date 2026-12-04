@@ -10,7 +10,10 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@netted/shared": "workspace:*"
+    "@netted/graph": "workspace:*",
+    "@netted/shared": "workspace:*",
+    "viem": "2.57.16",
+    "hono": "^4.10.0"
   },
   "devDependencies": {
     "@types/node": "20.19.0",
