@@ -1,7 +1,6 @@
 /**
- * setup-ens.ts — spec 07 section 10 (Tier 1). Idempotent ENS bootstrap on Sepolia, signed by
- * SEPOLIA_OWNER_KEY. Reuses the day-zero spike's subregistry and salt tags (packages/shared/src/ens.ts),
- * predicts every proxy with predictProxyAddress and redeploys nothing.
+ * ENS bootstrap on Sepolia, signed by SEPOLIA_OWNER_KEY.
+ * Reuses the existing subregistry and deploys only missing resolvers.
  *
  *   node --import tsx scripts/setup-ens.ts --dry-run   # predict + estimate, send nothing
  *   node --import tsx scripts/setup-ens.ts             # execute
@@ -20,6 +19,7 @@ import {
 } from '../packages/shared/src/ens.ts';
 import { nettedAbi } from '../packages/shared/abis/Netted.ts';
 import { readRootEnv } from './env.js';
+import { customerAndData, members as MEMBERS } from '../packages/shared/src/fleet-catalog.ts';
 
 const ZERO = '0x0000000000000000000000000000000000000000' as Address;
 const PARENT_EXPIRY = BigInt('0x6cf2ed40'); // netted.eth expiry (from its registration log)
@@ -43,20 +43,15 @@ const FACTORY = ENS_SEPOLIA.verifiableFactory as Address;
 const RESOLVER_IMPL = ENS_SEPOLIA.permissionedResolverImpl as Address;
 const ETH_REGISTRY = ENS_SEPOLIA.ethRegistry as Address;
 
-// member-a..d map to role names writer/analyst/sage/render (in that order).
-const MEMBERS = [
-  { account: 'member-a', label: 'writer', capabilities: 'report,brief' },
-  { account: 'member-b', label: 'analyst', capabilities: 'analysis' },
-  { account: 'member-c', label: 'sage', capabilities: 'analysis' },
-  { account: 'member-d', label: 'render', capabilities: 'charts' },
-];
 const SERVICES = [
+  ...customerAndData,
   { account: 'netted-agent', label: 'netted-agent', capabilities: 'quotes' },
   { account: 'solver-a', label: 'solver-a', capabilities: '' },
   { account: 'solver-b', label: 'solver-b', capabilities: '' },
 ];
 
-const enc = (fn: string, args: unknown[]) => encodeFunctionData({ abi: RESOLVER_ABI, functionName: fn, args });
+const setText = (args: [Hex, string, string]) => encodeFunctionData({ abi: RESOLVER_ABI, functionName: 'setText', args });
+const setAddress = (args: [Hex, bigint, Address]) => encodeFunctionData({ abi: RESOLVER_ABI, functionName: 'setAddress', args });
 const settlement = `eip155:296/erc20:${lusdEvm}`;
 const contractRec = `eip155:296:${netted}`;
 
@@ -98,15 +93,37 @@ async function ensureResolver(fullName: string, calls: Hex[]): Promise<Address> 
 
 async function ensureRegistered(sub: Address, label: string, resolver: Address) {
   const cur = await sep.readContract({ address: sub, abi: REGISTRY_ABI, functionName: 'getResolver', args: [label] });
-  if (cur !== ZERO) { console.log(`   register ${label}: exists`); return; }
+  if (cur !== ZERO) {
+    assert.equal(cur.toLowerCase(), resolver.toLowerCase(), `${label} resolves through an unexpected resolver`);
+    console.log(`   register ${label}: exists`);
+    return true;
+  }
   if (dryRun) { plan.registers.push(label); console.log(`   register ${label}: WOULD register -> ${resolver}`); return; }
   await wait(await ownerW.writeContract({ address: sub, abi: REGISTRY_ABI, functionName: 'register', args: [label, owner.address, ZERO, resolver, SUBNAME_ROLE_BITMAP, PARENT_EXPIRY] }), `register ${label}`);
+  return false;
+}
+
+async function syncTexts(resolver: Address, name: string, records: readonly (readonly [string, string])[], updatedAt?: string) {
+  const current = await Promise.all(records.map(([key]) => sep.getEnsText({
+    name, key, universalResolverAddress: ENS_SEPOLIA.universalResolver as Address,
+  })));
+  const changed = records.filter(([key, value], index) => (current[index] ?? '') !== value);
+  if (!changed.length) return;
+  if (dryRun) {
+    plan.writes.push(name);
+    console.log(`   WOULD update ${name}: ${changed.map(([key]) => key).join(', ')}`);
+    return;
+  }
+  const dns = dnsEncode(name);
+  const calls = changed.map(([key, value]) => setText([dns, key, value]));
+  if (updatedAt) calls.push(setText([dns, ENS_KEYS.updatedAt, updatedAt]));
+  await wait(await ownerW.writeContract({ address: resolver, abi: RESOLVER_ABI, functionName: 'multicall', args: [calls] }), `update ${name}`);
 }
 
 async function ensureSetterGrants(resolver: Address, fullName: string, keys: readonly string[]) {
   if (await agentCanSet(resolver, fullName, keys[0])) { console.log(`   grants ${fullName}: already granted`); return; }
   if (dryRun) { plan.grants.push(fullName); console.log(`   grants ${fullName}: WOULD grant ${keys.length} setter roles to agent`); return; }
-  const calls = keys.map((k) => enc('grantSetterRoles', [enc('setText', ['0x', k, '']), agentAddr]));
+  const calls = keys.map((k) => encodeFunctionData({ abi: RESOLVER_ABI, functionName: 'grantSetterRoles', args: [setText(['0x', k, '']), agentAddr] }));
   await wait(await ownerW.writeContract({ address: resolver, abi: RESOLVER_ABI, functionName: 'multicall', args: [calls] }), `grant ${keys.length} setters on ${fullName}`);
 }
 
@@ -122,7 +139,7 @@ async function main() {
   const pOwner = await sep.readContract({ address: ETH_REGISTRY, abi: REGISTRY_ABI, functionName: 'ownerOf', args: [tokenId] });
   assert.equal(pOwner.toLowerCase(), owner.address.toLowerCase(), 'owner does not own the parent');
 
-  // 1. subregistry (reuse the spike's; never redeploy)
+  // 1. Reuse the subregistry.
   const sub = await sep.readContract({ address: ETH_REGISTRY, abi: REGISTRY_ABI, functionName: 'getSubregistry', args: [parentLabel] });
   assert.notEqual(sub, ZERO, 'parent has no subregistry — run the spike first');
   console.log(`1. subregistry (reused): ${sub}`);
@@ -131,9 +148,9 @@ async function main() {
   console.log('2. parent resolver');
   const parentDns = dnsEncode(PARENT);
   const parentCalls = [
-    enc('setText', [parentDns, ENS_KEYS.services, SERVICES.map((s) => s.label).join(',')]),
-    enc('setText', [parentDns, ENS_KEYS.contract, contractRec]),
-    enc('setText', [parentDns, 'description', 'Netted: liquidity-aware agent credit network on Hedera.']),
+    setText([parentDns, ENS_KEYS.services, SERVICES.map((s) => s.label).join(',')]),
+    setText([parentDns, ENS_KEYS.contract, contractRec]),
+    setText([parentDns, 'description', 'Netted: liquidity-aware agent credit network on Hedera.']),
   ];
   const parentResolver = await ensureResolver(PARENT, parentCalls);
   const curParentResolver = await sep.readContract({ address: ETH_REGISTRY, abi: REGISTRY_ABI, functionName: 'getResolver', args: [parentLabel] });
@@ -141,6 +158,9 @@ async function main() {
     if (dryRun) { plan.writes.push('setResolver(parent)'); console.log('   WOULD setResolver(parent)'); }
     else await wait(await ownerW.writeContract({ address: ETH_REGISTRY, abi: REGISTRY_ABI, functionName: 'setResolver', args: [rawId, parentResolver] }), 'setResolver(parent)');
   } else console.log('   parent resolver already set on the ETH registry');
+  if (curParentResolver.toLowerCase() === parentResolver.toLowerCase()) {
+    await syncTexts(parentResolver, PARENT, [[ENS_KEYS.services, SERVICES.map((s) => s.label).join(',')]]);
+  }
 
   // 3. grants: REGISTRAR on subregistry + fleet/pruned setters on the parent resolver -> agent
   console.log('3. agent grants');
@@ -158,27 +178,36 @@ async function main() {
     const fullName = `${m.label}.${PARENT}`;
     const dns = dnsEncode(fullName);
     const mem = await hedera.readContract({ address: netted, abi: nettedAbi, functionName: 'getMember', args: [a.evm] }) as { status: number; creditLimit: bigint; outstanding: bigint; deposit: bigint };
+    assert.equal(mem.status, 1, `${m.label} is not an active member`);
     const now = Math.floor(Date.now() / 1000).toString();
     const calls = [
-      enc('setAddress', [dns, BigInt(COIN_TYPE.eth), a.evm]),
-      enc('setAddress', [dns, BigInt(COIN_TYPE.hederaEvm), a.evm]),
-      enc('setText', [dns, ENS_KEYS.member, 'true']),
-      enc('setText', [dns, ENS_KEYS.role, m.label]),
-      enc('setText', [dns, ENS_KEYS.hederaAccount, a.accountId]),
-      enc('setText', [dns, ENS_KEYS.capabilities, m.capabilities]),
-      enc('setText', [dns, ENS_KEYS.settlementToken, settlement]),
-      enc('setText', [dns, ENS_KEYS.paymentSchemes, 'netted-iou,exact']),
-      enc('setText', [dns, ENS_KEYS.contract, contractRec]),
-      enc('setText', [dns, 'description', `${m.label} agent in the Netted economy.`]),
-      enc('setText', [dns, ENS_KEYS.status, STATUS[mem.status] ?? 'active']),
-      enc('setText', [dns, ENS_KEYS.creditLimit, mem.creditLimit.toString()]),
-      enc('setText', [dns, ENS_KEYS.outstanding, mem.outstanding.toString()]),
-      enc('setText', [dns, ENS_KEYS.deposit, mem.deposit.toString()]),
-      enc('setText', [dns, ENS_KEYS.updatedAt, now]),
+      setAddress([dns, BigInt(COIN_TYPE.eth), a.evm]),
+      setAddress([dns, BigInt(COIN_TYPE.hederaEvm), a.evm]),
+      setText([dns, ENS_KEYS.member, 'true']),
+      setText([dns, ENS_KEYS.role, m.label]),
+      setText([dns, ENS_KEYS.hederaAccount, a.accountId]),
+      setText([dns, ENS_KEYS.capabilities, m.capabilities]),
+      setText([dns, ENS_KEYS.settlementToken, settlement]),
+      setText([dns, ENS_KEYS.paymentSchemes, 'netted-iou,exact']),
+      setText([dns, ENS_KEYS.contract, contractRec]),
+      setText([dns, 'description', `${m.label} agent in the Netted economy.`]),
+      setText([dns, ENS_KEYS.status, STATUS[mem.status] ?? 'active']),
+      setText([dns, ENS_KEYS.creditLimit, mem.creditLimit.toString()]),
+      setText([dns, ENS_KEYS.outstanding, mem.outstanding.toString()]),
+      setText([dns, ENS_KEYS.deposit, mem.deposit.toString()]),
+      setText([dns, ENS_KEYS.updatedAt, now]),
     ];
     const resolver = await ensureResolver(fullName, calls);
     await ensureSetterGrants(resolver, fullName, AGENT_DYNAMIC_KEYS);
-    await ensureRegistered(sub, m.label, resolver);
+    if (await ensureRegistered(sub, m.label, resolver)) {
+      await syncTexts(resolver, fullName, [
+        [ENS_KEYS.capabilities, m.capabilities],
+        [ENS_KEYS.status, STATUS[mem.status]],
+        [ENS_KEYS.creditLimit, mem.creditLimit.toString()],
+        [ENS_KEYS.outstanding, mem.outstanding.toString()],
+        [ENS_KEYS.deposit, mem.deposit.toString()],
+      ], now);
+    }
     (setupRecord.names as Record<string, unknown>)[fullName] = { resolver, member: true, role: m.label };
   }
 
@@ -189,14 +218,15 @@ async function main() {
     const fullName = `${s.label}.${PARENT}`;
     const dns = dnsEncode(fullName);
     const calls = [
-      enc('setAddress', [dns, BigInt(COIN_TYPE.eth), a.evm]),
-      enc('setAddress', [dns, BigInt(COIN_TYPE.hederaEvm), a.evm]),
-      enc('setText', [dns, ENS_KEYS.member, 'false']),
-      enc('setText', [dns, ENS_KEYS.role, s.label]),
-      enc('setText', [dns, ENS_KEYS.hederaAccount, a.accountId]),
-      ...(s.capabilities ? [enc('setText', [dns, ENS_KEYS.capabilities, s.capabilities])] : []),
-      enc('setText', [dns, ENS_KEYS.contract, contractRec]),
-      enc('setText', [dns, 'description', `${s.label} service in the Netted economy.`]),
+      setAddress([dns, BigInt(COIN_TYPE.eth), a.evm]),
+      setAddress([dns, BigInt(COIN_TYPE.hederaEvm), a.evm]),
+      setText([dns, ENS_KEYS.member, 'false']),
+      setText([dns, ENS_KEYS.role, s.label]),
+      setText([dns, ENS_KEYS.hederaAccount, a.accountId]),
+      ...(s.capabilities ? [setText([dns, ENS_KEYS.capabilities, s.capabilities])] : []),
+      ...(s.label === 'data' ? [setText([dns, ENS_KEYS.settlementToken, settlement]), setText([dns, ENS_KEYS.paymentSchemes, 'exact'])] : []),
+      setText([dns, ENS_KEYS.contract, contractRec]),
+      setText([dns, 'description', `${s.label} service in the Netted economy.`]),
     ];
     const resolver = await ensureResolver(fullName, calls);
     await ensureRegistered(sub, s.label, resolver);
