@@ -67,6 +67,9 @@ importers:
       pino:
         specifier: ^9.0.0
         version: 9.14.0
+      viem:
+        specifier: 2.57.16
+        version: 2.57.16(typescript@5.8.3)(zod@3.25.76)
       zod:
         specifier: 3.25.76
         version: 3.25.76

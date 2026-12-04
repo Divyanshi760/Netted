@@ -13,6 +13,10 @@
       "default": "./dist/service.js"
     },
     "./service-env": "./dist/service-env.js",
+    "./ens": {
+      "types": "./dist/ens.d.ts",
+      "default": "./dist/ens.js"
+    },
     "./abis/Netted": {
       "types": "./dist/abis/Netted.d.ts",
       "default": "./dist/abis/Netted.js"
@@ -25,7 +29,8 @@
     "zod": "3.25.76",
     "hono": "^4.10.0",
     "@hono/node-server": "^1.19.0",
-    "pino": "^9.0.0"
+    "pino": "^9.0.0",
+    "viem": "2.57.16"
   },
   "devDependencies": {
     "@types/node": "20.19.0",
