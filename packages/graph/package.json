@@ -10,12 +10,16 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json"
+    "build": "tsc -p tsconfig.json",
+    "test": "node --import tsx --test test/*.test.ts"
   },
   "dependencies": {
     "@netted/shared": "workspace:*"
   },
   "devDependencies": {
+    "@types/node": "20.19.0",
+    "fast-check": "3.23.2",
+    "tsx": "4.23.0",
     "typescript": "5.8.3"
   }
 }

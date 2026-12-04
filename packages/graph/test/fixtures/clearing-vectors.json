@@ -1,0 +1,27 @@
+{
+  "comment": "Shared clearing vectors for validateClearing (02 section 7). Mirrors Netted.sol _check. Amounts are decimal strings parsed to bigint. roundEndSec+clearSafetySec = cutoff 1075.",
+  "roundEndSec": 1000,
+  "clearSafetySec": 75,
+  "ious": [
+    { "id": "1", "debtor": "0x00000000000000000000000000000000000000a1", "creditor": "0x00000000000000000000000000000000000000a2", "remaining": "100", "createdAt": 100, "dueAt": 2000, "state": "Open", "senior": false },
+    { "id": "2", "debtor": "0x00000000000000000000000000000000000000a2", "creditor": "0x00000000000000000000000000000000000000a3", "remaining": "100", "createdAt": 100, "dueAt": 2000, "state": "Open", "senior": false },
+    { "id": "3", "debtor": "0x00000000000000000000000000000000000000a3", "creditor": "0x00000000000000000000000000000000000000a1", "remaining": "100", "createdAt": 100, "dueAt": 2000, "state": "Open", "senior": false },
+    { "id": "4", "debtor": "0x00000000000000000000000000000000000000a1", "creditor": "0x00000000000000000000000000000000000000a2", "remaining": "100", "createdAt": 100, "dueAt": 2000, "state": "Settled", "senior": false },
+    { "id": "5", "debtor": "0x00000000000000000000000000000000000000a2", "creditor": "0x00000000000000000000000000000000000000a3", "remaining": "100", "createdAt": 100, "dueAt": 2000, "state": "Open", "senior": true },
+    { "id": "6", "debtor": "0x00000000000000000000000000000000000000a1", "creditor": "0x00000000000000000000000000000000000000a2", "remaining": "100", "createdAt": 100, "dueAt": 1000, "state": "Open", "senior": false },
+    { "id": "7", "debtor": "0x00000000000000000000000000000000000000a4", "creditor": "0x00000000000000000000000000000000000000a1", "remaining": "100", "createdAt": 100, "dueAt": 2000, "state": "Open", "senior": false }
+  ],
+  "cases": [
+    { "name": "valid 3-cycle clears fully", "reds": [["1", "100"], ["2", "100"], ["3", "100"]], "defaulted": [], "expect": { "ok": true, "score": "300" } },
+    { "name": "valid 3-cycle partial reduction", "reds": [["1", "40"], ["2", "40"], ["3", "40"]], "defaulted": [], "expect": { "ok": true, "score": "120" } },
+    { "name": "empty reductions", "reds": [], "defaulted": [], "expect": { "ok": false, "error": "TooManyReductions" } },
+    { "name": "not sorted by iouId", "reds": [["2", "100"], ["1", "100"]], "defaulted": [], "expect": { "ok": false, "error": "NotSorted" } },
+    { "name": "iou not open", "reds": [["4", "100"]], "defaulted": [], "expect": { "ok": false, "error": "IOUNotOpen" } },
+    { "name": "senior not clearable", "reds": [["5", "100"]], "defaulted": [], "expect": { "ok": false, "error": "SeniorNotClearable" } },
+    { "name": "overdue before cutoff", "reds": [["6", "100"]], "defaulted": [], "expect": { "ok": false, "error": "Overdue" } },
+    { "name": "amount exceeds remaining", "reds": [["1", "200"]], "defaulted": [], "expect": { "ok": false, "error": "ExceedsRemaining" } },
+    { "name": "amount zero", "reds": [["1", "0"]], "defaulted": [], "expect": { "ok": false, "error": "ExceedsRemaining" } },
+    { "name": "party in default", "reds": [["1", "100"]], "defaulted": ["0x00000000000000000000000000000000000000a1"], "expect": { "ok": false, "error": "PartyInDefault" } },
+    { "name": "not conserved", "reds": [["1", "100"]], "defaulted": [], "expect": { "ok": false, "error": "NotConserved" } }
+  ]
+}
