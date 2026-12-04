@@ -14,3 +14,7 @@ export {
   createEnsFleetDirectory, createMemoryFleetDirectory,
   type FleetEntry, type FleetDirectory, type EnsFleetOptions,
 } from './fleet.js';
+
+export { members as fleetCatalog, customerAndData } from "./fleet-catalog.js";
+export { retry, withRpcRetry, RpcUnavailableError } from "./rpc.js";
+export type { RetryOptions } from "./rpc.js";

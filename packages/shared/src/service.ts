@@ -4,12 +4,13 @@ import { streamSSE } from 'hono/streaming';
 import pino from 'pino';
 import { loadConfig } from './config.js';
 
-export function startService(source: string, defaultPort: number) {
+export function startService(source: string, defaultPort: number, configure?: (app: Hono) => void) {
   const { PORT } = loadConfig();
   const port = PORT ?? defaultPort;
   const logger = pino({ name: source });
   const app = new Hono();
 
+  configure?.(app);
   app.get('/health', (context) => context.json({ ok: true, service: source }));
   app.get('/events', (context) => streamSSE(context, async (stream) => {
     while (!stream.aborted) {

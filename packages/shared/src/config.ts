@@ -36,6 +36,8 @@ const schema = z.object({
   NETTED_AGENT_ADDRESS: address.optional(),
   NETTED_AGENT_ACCOUNT_ID: entityId.optional(),
   INTERNAL_SECRET: z.string().min(1).optional(),
+  CASH_RESERVE_LUSD: lusdBaseUnits.default('1'),
+  MIN_AGENT_HBAR: positiveInteger.default('10'),   // refuse to start a testnet scenario below this HBAR floor (gas headroom)
   DATA_BUDGET_PER_HOUR: lusdBaseUnits.default("10"),
   ENS_NUMERIC_INTERVAL_SEC: positiveInteger.default("180"),
   MAX_FLEET_SIZE: positiveInteger.default("12"),
@@ -47,6 +49,7 @@ const schema = z.object({
   LLM_MODEL: z.string().min(1).optional(),
   LLM_API_KEY: z.string().min(1).optional(),
   AGENTS_URL: httpUrl.default("http://localhost:4001"),
+  AGENTS_BACKEND: z.enum(['sim', 'testnet']).default('sim'),
   DATA_AGENT_URL: httpUrl.default("http://localhost:4002"),
   SOLVER_NAME: z.enum(['solver-a', 'solver-b']).default('solver-a'),
   PORT: positiveInteger.pipe(z.number().max(65_535)).optional(),
