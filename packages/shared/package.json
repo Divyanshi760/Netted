@@ -20,17 +20,22 @@
     "./abis/Netted": {
       "types": "./dist/abis/Netted.d.ts",
       "default": "./dist/abis/Netted.js"
+    },
+    "./a2a": {
+      "types": "./dist/a2a.d.ts",
+      "default": "./dist/a2a.js"
     }
   },
   "scripts": {
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.abis.json"
   },
   "dependencies": {
-    "zod": "3.25.76",
-    "hono": "^4.10.0",
+    "@a2a-js/sdk": "^1.0.0",
     "@hono/node-server": "^1.19.0",
+    "hono": "^4.10.0",
     "pino": "^9.0.0",
-    "viem": "2.57.16"
+    "viem": "2.57.16",
+    "zod": "3.25.76"
   },
   "devDependencies": {
     "@types/node": "20.19.0",

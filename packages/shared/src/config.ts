@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
 const httpUrl = z.string().url().regex(/^https?:\/\//i, 'Expected an HTTP(S) URL');
+const loopbackUrl = httpUrl.refine(value => {
+  const url = new URL(value);
+  return url.hostname === '127.0.0.1' && !url.username && !url.password && !url.search && !url.hash;
+}, 'Expected a numeric loopback HTTP URL');
 const address = z.string().regex(/^0x[0-9a-fA-F]{40}$/, 'Expected an EVM address');
 const entityId = z.string().regex(/^\d+\.\d+\.\d+$/, 'Expected a Hedera entity ID');
 const flag = z.enum(['true', 'false']).transform((value) => value === 'true');
@@ -35,9 +39,14 @@ const schema = z.object({
   AGENT_KEYS_FILE: z.string().min(1).default("./data/agents.json"),
   NETTED_AGENT_ADDRESS: address.optional(),
   NETTED_AGENT_ACCOUNT_ID: entityId.optional(),
+  AGENTS_INTERNAL_URL: loopbackUrl.default("http://127.0.0.1:4006"),
+  DATA_AGENT_DEV_URL: loopbackUrl.optional(),
   INTERNAL_SECRET: z.string().min(1).optional(),
   CASH_RESERVE_LUSD: lusdBaseUnits.default('1'),
   MIN_AGENT_HBAR: positiveInteger.default('10'),   // refuse to start a testnet scenario below this HBAR floor (gas headroom)
+  PRICE_SAMPLE_MS: positiveInteger.default("5000"),
+  FORECAST_NOISE_PCT: z.coerce.number().min(0).max(100).default(15),
+  FORECAST_MISS_PROB: z.coerce.number().min(0).max(1).default(0.10),
   DATA_BUDGET_PER_HOUR: lusdBaseUnits.default("10"),
   ENS_NUMERIC_INTERVAL_SEC: positiveInteger.default("180"),
   MAX_FLEET_SIZE: positiveInteger.default("12"),
@@ -46,6 +55,7 @@ const schema = z.object({
   FEATURE_ENSIP28: flag.default("false"),
   FEATURE_A2A: flag.default("false"),
   LLM_PROVIDER: z.string().min(1).default("gemini"),
+  LLM_MODE: z.enum(["always", "close", "off"]).default("always"),
   LLM_MODEL: z.string().min(1).optional(),
   LLM_API_KEY: z.string().min(1).optional(),
   AGENTS_URL: httpUrl.default("http://localhost:4001"),

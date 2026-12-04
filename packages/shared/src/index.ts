@@ -18,3 +18,5 @@ export {
 export { members as fleetCatalog, customerAndData } from "./fleet-catalog.js";
 export { retry, withRpcRetry, RpcUnavailableError } from "./rpc.js";
 export type { RetryOptions } from "./rpc.js";
+export { forecast, type Schedule } from './demand-forecast.js';
+export { volatility, type Sample } from './volatility.js';

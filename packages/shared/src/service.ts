@@ -4,9 +4,9 @@ import { streamSSE } from 'hono/streaming';
 import pino from 'pino';
 import { loadConfig } from './config.js';
 
-export function startService(source: string, defaultPort: number, configure?: (app: Hono) => void) {
+export function startService(source: string, defaultPort: number, configure?: (app: Hono) => void, explicitPort?: number) {
   const { PORT } = loadConfig();
-  const port = PORT ?? defaultPort;
+  const port = explicitPort ?? PORT ?? defaultPort;
   const logger = pino({ name: source });
   const app = new Hono();
 
