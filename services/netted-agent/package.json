@@ -13,6 +13,7 @@
     "@hashgraph/sdk": "2.75.0",
     "@netted/graph": "workspace:*",
     "@netted/shared": "workspace:*",
+    "@netted/x402-iou": "workspace:*",
     "hono": "^4.10.0",
     "viem": "2.57.16",
     "zod": "3.25.76"
@@ -26,6 +27,22 @@
     "./quotes": {
       "types": "./dist/quotes.d.ts",
       "default": "./dist/quotes.js"
+    },
+    "./policy": {
+      "types": "./dist/policy.d.ts",
+      "default": "./dist/policy.js"
+    },
+    "./tick": {
+      "types": "./dist/policies/decide.d.ts",
+      "default": "./dist/policies/decide.js"
+    },
+    "./snapshot": {
+      "types": "./dist/state/snapshot.d.ts",
+      "default": "./dist/state/snapshot.js"
+    },
+    "./sim": {
+      "types": "./dist/exec/sim.d.ts",
+      "default": "./dist/exec/sim.js"
     }
   }
 }

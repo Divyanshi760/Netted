@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { nettedAbi } from '@netted/shared/abis/Netted';
-import { encodeAbiParameters, encodeEventTopics, type Hex } from 'viem';
-import { createIndexer, type MirrorLog, type Projection } from '../src/indexer.js';
+import { encodeAbiParameters, encodeEventTopics, type Hex, type PublicClient } from 'viem';
+import { contractReader, createIndexer, type MirrorLog, type Projection } from '../src/indexer.js';
 
 const solver = '0x0000000000000000000000000000000000000001';
 const transaction = `0x${'1'.repeat(64)}` as Hex;
@@ -63,4 +63,26 @@ test('a projection failure leaves the log available for retry', async () => {
   fail = false;
   await indexer.poll();
   assert.deepEqual(emitted, ['ClearingApplied']);
+});
+
+test('contract projection pages IOUs at a single block', async () => {
+  const pages: (readonly bigint[])[] = [];
+  const client = {
+    getBlockNumber: async () => 42n,
+    async readContract({ functionName, blockNumber, args }: {
+      functionName: string; blockNumber: bigint; args?: readonly bigint[];
+    }) {
+      assert.equal(blockNumber, 42n);
+      if (functionName === 'getMembers') return [];
+      if (functionName === 'iouCount') return 58n;
+      assert.equal(functionName, 'getIOUs');
+      assert.ok(args);
+      pages.push(args);
+      const [first, last] = args;
+      return Array.from({ length: Number(last - first + 1n) }, (_, index) => ({ id: first + BigInt(index) }));
+    },
+  } as unknown as PublicClient;
+  const state = await contractReader(client, solver)();
+  assert.deepEqual(pages, [[1n, 20n], [21n, 40n], [41n, 58n]]);
+  assert.deepEqual(state.ious.map(iou => iou.id), Array.from({ length: 58 }, (_, index) => BigInt(index + 1)));
 });

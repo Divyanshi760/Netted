@@ -68,8 +68,8 @@ export function contractReader(client: PublicClient, contract: Address) {
   const read = { address: contract, abi: nettedAbi } as const;
   async function readIOUs(iouCount: bigint, blockNumber: bigint) {
     const ious = [];
-    for (let from = 1n; from <= iouCount; from += 200n) {
-      const to = from + 199n < iouCount ? from + 199n : iouCount;
+    for (let from = 1n; from <= iouCount; from += 20n) {
+      const to = from + 19n < iouCount ? from + 19n : iouCount;
       ious.push(...await client.readContract({ ...read, blockNumber, functionName: 'getIOUs', args: [from, to] }));
     }
     return ious;
@@ -101,9 +101,11 @@ export function createIndexer(options: {
 }) {
   let cursor: string | undefined;
   let seenAtCursor = new Set<string>();
-  let snapshot: (Projection & { indexedThrough?: string; rounds: RoundHistory[]; defaults: DefaultHistory[] }) | undefined;
+  let snapshot: (Projection & { indexedThrough?: string; rounds: RoundHistory[]; defaults: DefaultHistory[]; defaultedVolume: Map<string, bigint> }) | undefined;
   let rounds = new Map<bigint, RoundHistory>();
   let defaults: DefaultHistory[] = [];
+  let openAmounts = new Map<bigint, { debtor: string; remaining: bigint }>();
+  let defaultedVolume = new Map<string, bigint>();
   let lastPoll: number | undefined;
   const emittedSinceSnapshot = new Set<string>();
   let updating = false;
@@ -139,8 +141,32 @@ export function createIndexer(options: {
       const state = await options.readProjection(minimumBlock);
       const nextRounds = new Map(rounds);
       const nextDefaults = [...defaults];
+      const nextOpen = new Map(openAmounts);
+      const nextVolume = new Map(defaultedVolume);
+      const projectedById = new Map(state.ious.map(iou => [iou.id, iou]));
       for (const event of events) {
         const { eventName, args, txHash } = event;
+        if (eventName === 'IOUIssued') {
+          nextOpen.set(args.id, { debtor: args.debtor.toLowerCase(), remaining: args.amount });
+        } else if (eventName === 'BridgeLoanIssued') {
+          const iou = projectedById.get(args.iouId);
+          if (iou) nextOpen.set(args.iouId, { debtor: args.member.toLowerCase(), remaining: iou.original });
+        } else if (eventName === 'IOUSettled' || eventName === 'IOUReduced') {
+          const iou = nextOpen.get(args.id);
+          if (!args.remaining) nextOpen.delete(args.id);
+          else if (iou) nextOpen.set(args.id, { ...iou, remaining: args.remaining });
+        } else if (eventName === 'IOUCancelled') {
+          nextOpen.delete(args.id);
+        } else if (eventName === 'DefaultDeclared') {
+          const debtor = args.member.toLowerCase();
+          let amount = nextVolume.get(debtor) ?? 0n;
+          for (const [id, iou] of nextOpen) {
+            if (iou.debtor !== debtor) continue;
+            amount += iou.remaining;
+            nextOpen.delete(id);
+          }
+          nextVolume.set(debtor, amount);
+        }
         if ((eventName === 'ClearingProposed' && args.isBest) || eventName === 'ClearingApplied') {
           nextRounds.set(args.roundId, {
             id: args.roundId, score: args.score, solver: args.solver, txHash,
@@ -155,7 +181,9 @@ export function createIndexer(options: {
       }
       rounds = nextRounds;
       defaults = nextDefaults;
-      snapshot = { ...state, indexedThrough: nextCursor, rounds: [...rounds.values()], defaults };
+      openAmounts = nextOpen;
+      defaultedVolume = nextVolume;
+      snapshot = { ...state, indexedThrough: nextCursor, rounds: [...rounds.values()], defaults, defaultedVolume };
       emittedSinceSnapshot.clear();
       updating = false;
     }
