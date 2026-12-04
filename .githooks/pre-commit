@@ -11,3 +11,19 @@ if command -v gitleaks >/dev/null 2>&1; then
 else
   echo "pre-commit: gitleaks not installed, skipping secret scan (brew install gitleaks / https://github.com/gitleaks/gitleaks)."
 fi
+
+# Lockfile guard: CI runs `pnpm install --frozen-lockfile`, so whenever a package.json / workspace
+# manifest is staged, the working tree's pnpm-lock.yaml must already be in sync. This blocks the
+# drift that keeps breaking CI (ERR_PNPM_OUTDATED_LOCKFILE). Fix: run `pnpm install`, stage the
+# updated pnpm-lock.yaml alongside the package.json change, and commit again.
+if git diff --cached --name-only | grep -qE '(^|/)package\.json$|(^|/)pnpm-workspace\.yaml$'; then
+  if command -v pnpm >/dev/null 2>&1; then PNPM="pnpm"
+  elif command -v corepack >/dev/null 2>&1; then PNPM="corepack pnpm"
+  else PNPM=""; echo "pre-commit: pnpm not found, skipping lockfile sync check."; fi
+  if [ -n "$PNPM" ] && ! $PNPM install --frozen-lockfile --ignore-scripts >/dev/null 2>&1; then
+    echo
+    echo "pre-commit: pnpm-lock.yaml is out of sync with package.json (CI would fail on --frozen-lockfile)."
+    echo "Run 'pnpm install', then 'git add pnpm-lock.yaml', and commit again."
+    exit 1
+  fi
+fi
