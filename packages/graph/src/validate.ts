@@ -1,6 +1,7 @@
 import type { Address, IOURef, Reduction } from './types.js';
 
 export const MAX_REDUCTIONS = 128;
+const MAX_UINT256 = (1n << 256n) - 1n;
 
 export interface ValidationIOU extends IOURef {
   state: string; // 'Open' | 'Settled' | 'Cleared' | 'Cancelled' | 'Defaulted'
@@ -36,6 +37,7 @@ export function validateClearing(
     if (iou.dueAt <= cutoff) return { ok: false, error: 'Overdue' };
     if (r.amount <= 0n || r.amount > iou.remaining) return { ok: false, error: 'ExceedsRemaining' };
     if (defaulted.has(iou.debtor) || defaulted.has(iou.creditor)) return { ok: false, error: 'PartyInDefault' };
+    if (r.amount > MAX_UINT256 - score) return { ok: false, error: 'InvalidAmount' };
     score += r.amount;
     outgoing.set(iou.debtor, (outgoing.get(iou.debtor) ?? 0n) + r.amount);
     incoming.set(iou.creditor, (incoming.get(iou.creditor) ?? 0n) + r.amount);

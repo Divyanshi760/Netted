@@ -30,3 +30,5 @@ export {
   runStrategy,
   bestClearing,
 } from './strategy.js';
+
+export { newCashNeeded } from './newcash.js';
