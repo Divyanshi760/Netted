@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createPublicClient, http, type Address } from 'viem';
+import { createPublicClient, formatUnits, http, type Address } from 'viem';
 import { sepolia } from 'viem/chains';
 import { readFileSync } from 'node:fs';
 import {
@@ -53,8 +53,8 @@ async function main() {
         text(name, ENS_KEYS.creditLimit),
         text(name, ENS_KEYS.deposit),
       ]);
-      assert.equal(credit, onchain.creditLimit.toString());
-      assert.equal(deposit, onchain.deposit.toString());
+      assert.equal(credit, formatUnits(onchain.creditLimit, 6)); // LUSD, decimal format
+      assert.equal(deposit, formatUnits(onchain.deposit, 8));     // LCOL, decimal format
     }
     console.log(`   ${name}: addr60=${eth} hedera=${hed}`);
     console.log(`      role=${role} status=${status} capabilities=${caps} hederaAccount=${hacct}`);

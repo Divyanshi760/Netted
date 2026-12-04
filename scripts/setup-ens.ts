@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
-  createPublicClient, createWalletClient, encodeFunctionData, formatEther, http, type Address, type Hex,
+  createPublicClient, createWalletClient, encodeFunctionData, formatEther, formatUnits, http, type Address, type Hex,
 } from 'viem';
 import { sepolia } from 'viem/chains';
 import { privateKeyToAccount } from 'viem/accounts';
@@ -25,6 +25,8 @@ const ZERO = '0x0000000000000000000000000000000000000000' as Address;
 const PARENT_EXPIRY = BigInt('0x6cf2ed40'); // netted.eth expiry (from its registration log)
 const dryRun = process.argv.includes('--dry-run');
 const STATUS = ['none', 'active', 'at_risk', 'in_default', 'pruned'];
+const lusd = (v: bigint) => formatUnits(v, 6); // LUSD decimal format (relay-owned records)
+const lcol = (v: bigint) => formatUnits(v, 8); // LCOL decimal format
 
 const env = readRootEnv();
 const PARENT = env.ENS_PARENT ?? 'netted.eth';
@@ -192,9 +194,9 @@ async function main() {
       setText([dns, ENS_KEYS.contract, contractRec]),
       setText([dns, 'description', `${m.label} agent in the Netted economy.`]),
       setText([dns, ENS_KEYS.status, STATUS[mem.status] ?? 'active']),
-      setText([dns, ENS_KEYS.creditLimit, mem.creditLimit.toString()]),
-      setText([dns, ENS_KEYS.outstanding, mem.outstanding.toString()]),
-      setText([dns, ENS_KEYS.deposit, mem.deposit.toString()]),
+      setText([dns, ENS_KEYS.creditLimit, lusd(mem.creditLimit)]),
+      setText([dns, ENS_KEYS.outstanding, lusd(mem.outstanding)]),
+      setText([dns, ENS_KEYS.deposit, lcol(mem.deposit)]),
       setText([dns, ENS_KEYS.updatedAt, now]),
     ];
     const resolver = await ensureResolver(fullName, calls);
@@ -203,9 +205,9 @@ async function main() {
       await syncTexts(resolver, fullName, [
         [ENS_KEYS.capabilities, m.capabilities],
         [ENS_KEYS.status, STATUS[mem.status]],
-        [ENS_KEYS.creditLimit, mem.creditLimit.toString()],
-        [ENS_KEYS.outstanding, mem.outstanding.toString()],
-        [ENS_KEYS.deposit, mem.deposit.toString()],
+        [ENS_KEYS.creditLimit, lusd(mem.creditLimit)],
+        [ENS_KEYS.outstanding, lusd(mem.outstanding)],
+        [ENS_KEYS.deposit, lcol(mem.deposit)],
       ], now);
     }
     (setupRecord.names as Record<string, unknown>)[fullName] = { resolver, member: true, role: m.label };
