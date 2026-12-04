@@ -57,3 +57,7 @@ coverage/
 .DS_Store
 .idea/
 .vscode/
+
+# Local handoff / working notes (not committed)
+/HANDOFF.md
+/NOTES.md
