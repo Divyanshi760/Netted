@@ -12,8 +12,13 @@
   "scripts": {
     "build": "tsc -p tsconfig.json"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@netted/shared": "workspace:*",
+    "viem": "2.57.16",
+    "zod": "3.25.76"
+  },
   "devDependencies": {
-    "typescript": "5.8.3"
+    "typescript": "5.8.3",
+    "@types/node": "20.19.0"
   }
 }
