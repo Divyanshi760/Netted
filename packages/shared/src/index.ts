@@ -10,3 +10,7 @@ export {
   EAC_VERSION_MASK, RESOLVER_SALT_TAG, SUBREGISTRY_SALT_TAG,
   labelhash, canonicalId, getTokenId, perNameSalt, dnsEncode,
 } from './ens.js';
+export {
+  createEnsFleetDirectory, createMemoryFleetDirectory,
+  type FleetEntry, type FleetDirectory, type EnsFleetOptions,
+} from './fleet.js';
