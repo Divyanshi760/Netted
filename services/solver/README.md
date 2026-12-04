@@ -1,7 +1,5 @@
 # solver
 
-Competing clearing solvers.
+Solver A runs `greedy-long` against open Netted IOUs on Hedera testnet. It recovers the winning proposal from calldata when restarting with a round pending.
 
-Run `pnpm dev` after building the workspace. The service listens on port 4003 and exposes `/health` and `/events`.
-
-Use `SOLVER_NAME=solver-b pnpm dev` to start Solver B on port 4013.
+Run `pnpm start` after building the workspace with `NETTED_CONTRACT` and `SOLVER_A_KEY` configured. The service listens on port 4003 and exposes `/health`, `/state`, and `/events`.
