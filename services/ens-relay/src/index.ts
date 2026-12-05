@@ -23,6 +23,9 @@ import { memberToRecords, parseRecords, ENS_KEY, type Member } from './sync.js';
 import { onMemberEvent } from './events.js';
 
 const log = pino({ name: 'ens-relay' });
+// Keep the relay up through transient faults (e.g. a Sepolia RPC timeout in a fire-and-forget
+// reconcile). Log loudly rather than letting an unhandled rejection terminate the process.
+process.on('unhandledRejection', (reason) => log.error({ reason: String(reason) }, 'unhandledRejection (relay kept alive)'));
 const config = loadConfig();
 const nowSec = () => Math.floor(Date.now() / 1000);
 
@@ -74,8 +77,16 @@ const labelByAddress = new Map<string, string>();
 const fleetLabels: string[] = [];
 
 async function buildFleetMap(): Promise<void> {
-  const fleet = await sep.getEnsText({ name: normalize(PARENT), key: ENS_KEYS.fleet, universalResolverAddress: UR });
-  const labels = (fleet ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  const csv = (v: string | null | undefined) => (v ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  const [fleet, prunedList] = await Promise.all([
+    sep.getEnsText({ name: normalize(PARENT), key: ENS_KEYS.fleet, universalResolverAddress: UR }),
+    sep.getEnsText({ name: normalize(PARENT), key: ENS_KEYS.pruned, universalResolverAddress: UR }),
+  ]);
+  const prunedLabels = new Set(csv(prunedList));
+  // A pruned label is still reported Active on-chain; the relay must neither sync it nor revert its
+  // netted.status. Exclude it from the active set and tell the queue to drop any stray offer for it.
+  const labels = csv(fleet).filter((label) => !prunedLabels.has(label));
+  queue.setPruned([...prunedLabels].map(nameOf));
   labelByAddress.clear();
   fleetLabels.length = 0;
   for (const label of labels) {
@@ -84,7 +95,7 @@ async function buildFleetMap(): Promise<void> {
     labelByAddress.set(getAddress(evm).toLowerCase(), label);
     fleetLabels.push(label);
   }
-  log.info({ members: fleetLabels.length }, 'fleet map built from ENS');
+  log.info({ members: fleetLabels.length, pruned: [...prunedLabels] }, 'fleet map built from ENS');
 }
 
 const labelOf = (address: Address): string | null => labelByAddress.get(address.toLowerCase()) ?? null;
@@ -100,6 +111,14 @@ async function seedCache(): Promise<void> {
 }
 
 async function reconcile(): Promise<void> {
+  // refresh: pick up regrown names and newly-pruned labels without a restart. A transient RPC
+  // failure here must not crash the relay (the interval calls reconcile() fire-and-forget), so
+  // swallow it and keep the previous fleet map until the next tick.
+  try {
+    await buildFleetMap();
+  } catch (error) {
+    log.warn({ error: String(error) }, 'reconcile fleet-map refresh failed; keeping previous map');
+  }
   for (const label of fleetLabels) {
     const evm = [...labelByAddress].find(([, l]) => l === label)?.[0];
     if (!evm) continue;
@@ -227,7 +246,7 @@ async function main(): Promise<void> {
   await buildFleetMap();
   await seedCache();
 
-  serve({ fetch: buildApp().fetch, hostname: '127.0.0.1', port }, (info) => log.info({ port: info.port }, 'Listening'));
+  const server = serve({ fetch: buildApp().fetch, hostname: '127.0.0.1', port }, (info) => log.info({ port: info.port }, 'Listening'));
 
   const controller = new AbortController();
   void consumeEvents(controller.signal);
@@ -235,7 +254,14 @@ async function main(): Promise<void> {
   await reconcile(); // startup reconcile
   setInterval(() => { void reconcile(); }, RECONCILE_INTERVAL_MS);
 
-  const shutdown = () => { running = false; controller.abort(); };
+  // Actually release the port and exit on a signal (the server handle would otherwise keep the
+  // event loop alive, so SIGTERM looked ignored and the port stayed held).
+  const shutdown = () => {
+    running = false;
+    controller.abort();
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 2_000).unref();
+  };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
 }

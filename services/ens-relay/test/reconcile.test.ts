@@ -82,6 +82,32 @@ test('an event for an unmapped address is ignored', async () => {
   assert.equal(q.next('normal'), null);
 });
 
+test('a pruned label is not reconciled back to active (chain still reports Active)', () => {
+  const q = queue();
+  q.seed('editor.netted.eth', base({ status: 'pruned' }));
+  q.setPruned(['editor.netted.eth']);
+  q.offerReconcile('editor.netted.eth', base({ status: 'active' })); // getMember still returns Active
+  assert.equal(q.next('normal'), null, 'pruned member must not be written back');
+});
+
+test('a pruned label also drops event-triggered offers', async () => {
+  const q = queue();
+  q.seed('editor.netted.eth', base({ status: 'pruned' }));
+  q.setPruned(['editor.netted.eth']);
+  const truth: Member = { status: 1, joinedAt: 0n, deposit: 0n, creditLimit: 50_000_000n, outstanding: 0n, settledVolume: 0n };
+  await onMemberEvent('status.changed', { member: ADDR },
+    eventDeps(q, truth, (a) => (a.toLowerCase() === ADDR.toLowerCase() ? 'editor' : null)));
+  assert.equal(q.next('normal'), null, 'pruned member must not be written from an event either');
+});
+
+test('a regrown label (not pruned) still reconciles normally', () => {
+  const q = queue();
+  q.setPruned(['editor.netted.eth']);                 // editor pruned
+  q.seed('editor-2.netted.eth', base({ status: 'none' }));
+  q.offerReconcile('editor-2.netted.eth', base({ status: 'active' }));
+  assert.equal(q.next('normal')!.records.status, 'active', 'the replacement must still sync');
+});
+
 test('memberToRecords derives solely from the Member struct', () => {
   const r = memberToRecords({ status: 3, joinedAt: 0n, deposit: 7n, creditLimit: 9n, outstanding: 5n, settledVolume: 0n }, 42);
   assert.deepEqual(r, { status: 'in_default', creditLimit: 9n, outstanding: 5n, deposit: 7n, updatedAt: 42 });

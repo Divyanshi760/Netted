@@ -41,6 +41,8 @@ const realChange = (r: Partial<MemberRecords>) => r.status !== undefined || hasN
 export interface WriteQueue {
   offerEvent(name: string, next: MemberRecords): void;
   offerReconcile(name: string, next: MemberRecords): void;
+  /** Names whose on-chain state must NOT be synced back (e.g. a pruned member still Active on-chain). */
+  setPruned(names: Iterable<string>): void;
   seed(name: string, written: Partial<MemberRecords>): void;
   next(guard?: GuardMode): QueuedWrite | null;
   confirm(name: string): void;
@@ -51,6 +53,7 @@ export interface WriteQueue {
 export function createWriteQueue(opts: WriteQueueOptions): WriteQueue {
   const tolerance = opts.toleranceBps ?? 1000;
   const names = new Map<string, NameState>();
+  const pruned = new Set<string>();
   let counter = 0;
 
   const get = (name: string): NameState => {
@@ -69,7 +72,13 @@ export function createWriteQueue(opts: WriteQueueOptions): WriteQueue {
     if (numericEarly) st.numericReadyNow = true;
   }
 
+  function setPruned(names: Iterable<string>): void {
+    pruned.clear();
+    for (const n of names) pruned.add(n);
+  }
+
   function offerEvent(name: string, next: MemberRecords): void {
+    if (pruned.has(name)) return; // pruned member: never sync its (still-Active) on-chain state back
     const st = get(name);
     const keys: Partial<MemberRecords> = {};
     let numericEarly = false;
@@ -84,6 +93,7 @@ export function createWriteQueue(opts: WriteQueueOptions): WriteQueue {
   }
 
   function offerReconcile(name: string, next: MemberRecords): void {
+    if (pruned.has(name)) return; // pruned member: reconcile must not revert netted.status back to active
     const st = get(name);
     const keys: Partial<MemberRecords> = {};
     let numericChanged = false;
@@ -164,5 +174,5 @@ export function createWriteQueue(opts: WriteQueueOptions): WriteQueue {
     return snapshot;
   }
 
-  return { offerEvent, offerReconcile, seed, next, confirm, fail, state };
+  return { offerEvent, offerReconcile, setPruned, seed, next, confirm, fail, state };
 }
