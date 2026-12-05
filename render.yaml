@@ -9,13 +9,16 @@ services:
     plan: free
     # ABIs are committed (packages/shared/abis), so no Foundry is needed. Build only what the edge
     # needs (not the dashboard): each "pkg..." also builds that package's workspace dependencies.
+    # Use `corepack pnpm` (NOT `corepack enable`, which tries to write shims into read-only /usr/bin
+    # on Render). pnpm version comes from the root package.json "packageManager" field.
     buildCommand: >-
-      corepack enable &&
-      pnpm install --frozen-lockfile &&
-      pnpm --filter "@netted/data-agent..." --filter "@netted/netted-agent..." --filter "@netted/ens-relay..." --filter "@netted/edge" build
+      corepack pnpm install --frozen-lockfile &&
+      corepack pnpm --filter "@netted/data-agent..." --filter "@netted/netted-agent..." --filter "@netted/ens-relay..." --filter "@netted/edge" build
     startCommand: node services/edge/dist/supervisor.js
     healthCheckPath: /agent/health
     envVars:
+      - key: COREPACK_ENABLE_DOWNLOAD_PROMPT   # let corepack fetch pnpm non-interactively
+        value: "0"
       # --- secrets (set in the Render dashboard; never committed) ---
       - key: NETTED_AGENT_KEY          # relay's Sepolia record writer (ens-relay only). SINGLE WRITER.
         sync: false
