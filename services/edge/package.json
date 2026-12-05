@@ -1,0 +1,14 @@
+{
+  "name": "@netted/edge",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/supervisor.js"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.0",
+    "typescript": "5.8.3"
+  }
+}

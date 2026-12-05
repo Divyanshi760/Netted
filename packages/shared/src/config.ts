@@ -37,6 +37,10 @@ const schema = z.object({
   SOLVER_A_KEY: z.string().min(1).optional(),
   SOLVER_B_KEY: z.string().min(1).optional(),
   AGENT_KEYS_FILE: z.string().min(1).default("./data/agents.json"),
+  // The data agent's own Hedera account (x402 fee payer). Env-first for production (Render); the
+  // AGENT_KEYS_FILE fallback is local-dev only. Never the owner or any member key.
+  DATA_AGENT_ACCOUNT_ID: entityId.optional(),
+  DATA_AGENT_KEY: z.string().min(1).optional(),
   NETTED_AGENT_ADDRESS: address.optional(),
   NETTED_AGENT_ACCOUNT_ID: entityId.optional(),
   AGENTS_INTERNAL_URL: loopbackUrl.default("http://127.0.0.1:4006"),

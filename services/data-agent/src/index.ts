@@ -16,13 +16,22 @@ const config = loadConfig();
 const { LUSD_TOKEN_ID: asset } = config;
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 let paywall: ReturnType<typeof createExactPaywall> | undefined;
-try {
-  const { data } = JSON.parse(readFileSync(resolve(root, config.AGENT_KEYS_FILE), 'utf8')) as {
-    data?: { accountId: string; privateKey: string };
-  };
-  if (data && asset) paywall = createExactPaywall({ accountId: data.accountId, key: data.privateKey, asset }, config.HEDERA_MIRROR_URL);
-} catch {
-  console.error('Data agent account file is unavailable or invalid');
+// Env-first (production / Render): DATA_AGENT_ACCOUNT_ID + DATA_AGENT_KEY. Fall back to the
+// gitignored keys file only for local dev, so nothing on Render depends on data/agents.json.
+let account: { accountId: string; privateKey: string } | undefined;
+if (config.DATA_AGENT_ACCOUNT_ID && config.DATA_AGENT_KEY) {
+  account = { accountId: config.DATA_AGENT_ACCOUNT_ID, privateKey: config.DATA_AGENT_KEY };
+} else {
+  try {
+    account = JSON.parse(readFileSync(resolve(root, config.AGENT_KEYS_FILE), 'utf8')).data;
+  } catch {
+    account = undefined;
+  }
+}
+if (account && asset) {
+  paywall = createExactPaywall({ accountId: account.accountId, key: account.privateKey, asset }, config.HEDERA_MIRROR_URL);
+} else {
+  console.error('Data agent account unavailable (set DATA_AGENT_ACCOUNT_ID + DATA_AGENT_KEY); paid routes will return 503');
 }
 
 const sampler = createSampler(config);

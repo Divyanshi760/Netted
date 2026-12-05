@@ -1,0 +1,48 @@
+# Render Blueprint for the single free web service "netted-edge".
+# It runs data-agent + netted-agent (paused, key-less) + ens-relay (the only writer) behind the
+# default-deny edge proxy. See RENDER.md for the secrets audit, env table and single-writer warning.
+services:
+  - type: web
+    name: netted-edge
+    runtime: node
+    region: oregon
+    plan: free
+    # ABIs are committed (packages/shared/abis), so no Foundry is needed. Build only what the edge
+    # needs (not the dashboard): each "pkg..." also builds that package's workspace dependencies.
+    buildCommand: >-
+      corepack enable &&
+      pnpm install --frozen-lockfile &&
+      pnpm --filter "@netted/data-agent..." --filter "@netted/netted-agent..." --filter "@netted/ens-relay..." --filter "@netted/edge" build
+    startCommand: node services/edge/dist/supervisor.js
+    healthCheckPath: /agent/health
+    envVars:
+      # --- secrets (set in the Render dashboard; never committed) ---
+      - key: NETTED_AGENT_KEY          # relay's Sepolia record writer (ens-relay only). SINGLE WRITER.
+        sync: false
+      - key: DATA_AGENT_KEY            # data agent's own Hedera key (x402 fee payer). Not owner/member.
+        sync: false
+      - key: SEPOLIA_RPC_URL           # may embed an API key; keep it out of the repo
+        sync: false
+      # --- public config (safe to commit) ---
+      - key: DATA_AGENT_ACCOUNT_ID
+        value: "0.0.11727559"
+      - key: NETTED_CONTRACT
+        value: "0x531b0Cbfa16B1509a267dEAFfB5A20ad9B04dEF0"
+      - key: LUSD_EVM
+        value: "0x0000000000000000000000000000000000b2cf75"
+      - key: LUSD_TOKEN_ID
+        value: "0.0.11718517"
+      - key: LCOL_EVM
+        value: "0x0000000000000000000000000000000000b2cf76"
+      - key: LCOL_TOKEN_ID
+        value: "0.0.11718518"
+      - key: LCOL_LUSD_PAIR
+        value: "0x9321E44dA5a8D487c52644f80b0122FF37008d23"
+      - key: SAUCERSWAP_ROUTER
+        value: "0x0000000000000000000000000000000000004b40"
+      - key: SAUCERSWAP_FACTORY
+        value: "0x00000000000000000000000000000000000026E7"
+      - key: NETTED_AGENT_ADDRESS
+        value: "0x1E8224183937621356022d066A628114eFF0d28F"
+      - key: ENS_PARENT
+        value: "netted.eth"

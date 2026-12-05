@@ -145,6 +145,10 @@ const writer = createWriter({ wallet, publicClient: sep, account, chain: sepolia
 // the first write error; MAX_WRITES halts after a confirmed-write count (catches a runaway reconcile).
 const HALT_ON_WRITE_ERROR = process.env.RELAY_HALT_ON_WRITE_ERROR === 'true';
 const MAX_WRITES = process.env.RELAY_MAX_WRITES ? Number(process.env.RELAY_MAX_WRITES) : Infinity;
+// READ_ONLY makes the drain loop compute batches but send NOTHING on-chain (true dry run): it logs
+// the intended records and confirms the batch so the queue advances. Use for rehearsals/tests where
+// no Sepolia write is allowed. Unlike MAX_WRITES (which caps *after* a write), this prevents the write.
+const READ_ONLY = process.env.RELAY_READ_ONLY === 'true';
 let writeCount = 0;
 
 let running = true;
@@ -153,6 +157,11 @@ async function drainLoop(): Promise<void> {
     const guard = await currentGuard();
     const batch = queue.next(guard);
     if (!batch) { await sleep(1_000); continue; }
+    if (READ_ONLY) {
+      log.warn({ name: batch.name, records: batch.records }, 'READ_ONLY: skipping on-chain write (dry run)');
+      queue.confirm(batch.name);
+      continue;
+    }
     try {
       const update = await writer.write(batch);
       queue.confirm(batch.name);

@@ -229,6 +229,15 @@ importers:
         specifier: 5.8.3
         version: 5.8.3
 
+  services/edge:
+    devDependencies:
+      '@types/node':
+        specifier: 20.19.0
+        version: 20.19.0
+      typescript:
+        specifier: 5.8.3
+        version: 5.8.3
+
   services/ens-relay:
     dependencies:
       '@netted/shared':
