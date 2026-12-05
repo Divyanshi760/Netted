@@ -10,6 +10,8 @@ type Runtime = ReturnType<typeof createRuntime>;
 type ScheduleItem = { at: number; service: string; buyer?: string; seller?: string };
 const scenarios: Record<string, { duration: number; schedule: ScheduleItem[] }> = {
   S1: { duration: 420, schedule: [{ at: 0, service: 'report' }] },
+  S3: { duration: 720, schedule: [0, 40, 80].map(at => ({ at, service: 'charts' })) },
+  S4: { duration: 720, schedule: [0, 20, 40].map(at => ({ at, service: 'charts' })) },
   S2: { duration: 480, schedule: [{ at: 0, service: 'deep-brief', buyer: 'sage', seller: 'writer' }, { at: 60, service: 'report' }] },
 };
 const startInput = z.object({
@@ -26,7 +28,7 @@ export function registerControls(
   app: Hono,
   config: Config,
   location: 'sim' | 'testnet',
-  { autoTick = true, makeRuntime = createRuntime }: { autoTick?: boolean; makeRuntime?: typeof createRuntime } = {},
+  { autoTick = true, makeRuntime = createRuntime, internalApp }: { autoTick?: boolean; makeRuntime?: typeof createRuntime; internalApp?: Hono } = {},
 ) {
   let start: Start = { mode: 'netted', policy: 'ai', seed: 1 };
   const origin = new URL(config.AGENTS_URL).origin;
@@ -49,11 +51,24 @@ export function registerControls(
     runtime.economy.events.on('event', forward);
   }
 
+  function paymentSchedule() {
+    return { startedAt: scenario?.startedAt, seed: start.seed,
+      revenueResumes: scenario?.id === 'S4' ? { render: scenario.startedAt + 480 } : undefined,
+      marketPayments: runtime.economy.paymentSchedule(),
+      expectedBacklog: scenario?.id === 'S4' ? { role: 'render', amount: '24000000', atSec: scenario.startedAt + 480 } : undefined };
+  }
+
   async function step() {
     if (changing) return;
     if (stepping) return stepping;
     stepping = (async () => {
-      await runtime.step();
+      if (scenario?.id === 'S4' && runtime.backend.now() >= scenario.startedAt + 480) {
+        runtime.economy.setRevenue('render', true);
+      }
+      if (scenario?.id === 'S3' && runtime.backend.now() >= scenario.startedAt + 100 && location === 'sim') {
+        runtime.setPrice(-75);
+      }
+      await runtime.step(scenario ? paymentSchedule() : undefined);
       if (!scenario) return;
       const run = scenario;
       const definition = scenarios[run.id];
@@ -69,6 +84,7 @@ export function registerControls(
           runtime.economy.emit('scenario.order_failed', { id: run.id, service: item.service, reason: reason(error) });
         }).finally(() => { run.processing = undefined; });
       }
+      if (location === 'sim') await run.processing;
       if (elapsed >= definition.duration && !run.processing && !runtime.economy.busy) {
         runtime.economy.enableDeepBrief(false);
         runtime.economy.emit('scenario.ended', { id: run.id, mode: start.mode, policy: start.policy });
@@ -94,14 +110,13 @@ export function registerControls(
     }), 200, { 'Content-Type': 'application/json' });
   });
   app.get('/fleet', async (c) => c.json(await runtime.directory.members()));
-  app.get('/internal/schedule', (c) => {
+  internalApp?.get('/internal/schedule', (c) => {
     const expected = Buffer.from(config.INTERNAL_SECRET ?? '');
     const received = Buffer.from(c.req.header('x-internal-secret') ?? '');
     if (!expected.length || expected.length !== received.length || !timingSafeEqual(expected, received)) return c.json({ error: 'forbidden' }, 403);
     return c.json({
-      scenario: scenario?.id ?? null, startedAt: scenario?.startedAt,
+      scenario: scenario?.id ?? null, ...paymentSchedule(),
       upcoming: scenario ? scenarios[scenario.id].schedule.slice(scenario.next) : [],
-      marketPayments: runtime.economy.paymentSchedule(),
     });
   });
   app.get('/events', (c) => streamSSE(c, async (stream) => {
@@ -138,6 +153,16 @@ export function registerControls(
       await runtime.economy.stop();
       replace(next);
       runtime.economy.enableDeepBrief(id === 'S2');
+      if (id === 'S3' || id === 'S4') {
+        runtime.economy.setRevenue('render', false);
+        if (next.setDemoCash) {
+          next.setDemoCash('render', 2_000_000n);
+          if (id === 'S4') {
+            next.setDemoCash('quant', 1_000_000n);
+            next.setDemoCash('scout', 8_000_000n);
+          }
+        }
+      }
       start = settings;
       scenario = { id, startedAt: runtime.backend.now(), next: 0 };
       runtime.economy.emit('scenario.started', { id, ...start });

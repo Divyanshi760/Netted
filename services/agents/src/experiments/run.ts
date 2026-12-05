@@ -4,11 +4,11 @@ import { runExperiments, saveExperiment } from './runner.js';
 
 const config = loadConfig({ AGENTS_URL: 'http://agents.local', INTERNAL_SECRET: 'experiments' });
 const phase = process.argv.includes('--tuning') ? 'tuning' : 'report';
-const { S1, S2 } = makeScenarios(config);
+const { S1, S2, S3, S4 } = makeScenarios(config);
 
 // S1 compares the three economy modes; S2 only exists in Netted mode (04 section 6, control.ts).
 const s1 = await runExperiments({ phase, scenarios: [S1], modes: ['cash', 'cash-sell', 'netted'], policies: ['fixed', 'ai'] });
-const s2 = await runExperiments({ phase, scenarios: [S2], modes: ['netted'], policies: ['fixed', 'ai'] });
+const s2 = await runExperiments({ phase, scenarios: [S2, S3, S4], modes: ['netted'], policies: ['fixed', 'ai'] });
 const merged = { ...s1, runs: [...s1.runs, ...s2.runs], summary: { ...s1.summary, ...s2.summary } };
 
 const path = await saveExperiment(merged);

@@ -122,6 +122,8 @@ export class SimLoop implements Backend {
   getDefaultedDebtorIOUs(address: Address) { return [...(this.#defaulted.get(normalize(address)) ?? [])]; }
   getRound(id: bigint) { return { ...(this.#rounds.get(id) ?? emptyRound()) }; }
   seized(address: Address) { return this.#seized.get(normalize(address)) ?? 0n; }
+  seizedAtDefault(address: Address) { return this.#seizedAtDefault.get(normalize(address)) ?? 0n; }
+  lastLiquidationSwap(address: Address) { return this.#lastSwap.get(normalize(address)) ?? 0; }
   recoveryPot(address: Address) { return this.#recovery.get(normalize(address)) ?? 0n; }
   solverRewards(address: Address) { return this.#rewards.get(normalize(address)) ?? 0n; }
   lusdBalance(address: Address) { return this.balance('LUSD', address); }

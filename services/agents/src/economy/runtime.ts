@@ -1,8 +1,9 @@
-import { COIN_TYPE, ENS_KEYS, ENS_SEPOLIA, createEnsFleetDirectory, createMemoryFleetDirectory, fleetCatalog, type Config } from '@netted/shared';
+import { COIN_TYPE, ENS_KEYS, ENS_SEPOLIA, createEnsFleetDirectory, createMemoryFleetDirectory, fleetCatalog, type Schedule, type Config } from '@netted/shared';
 import { evaluateQuotes, quoteRequest } from '@netted/netted-agent/quotes';
 import { createPublicClient, http, type Address } from 'viem';
 import { sepolia } from 'viem/chains';
 import { normalize } from 'viem/ens';
+import { createSimOfficer, simProjection } from '../backends/sim/officer.js';
 import { createSimulation, type EconomyMode } from '../backends/sim/createSimulation.js';
 import { createTestnetBackend } from '../backends/testnet.js';
 import type { AgentAccount, Token } from '../backends/types.js';
@@ -11,8 +12,6 @@ import { units } from './catalog.js';
 
 const baseSpot = 850_000n;
 const simAsset = '0x0000000000000000000000000000000000000002' as Address;
-const status = { None: 0, Active: 1, AtRisk: 2, InDefault: 3, Exited: 4 };
-const state = { None: 0, Open: 1, Settled: 2, Cleared: 3, Defaulted: 4, Cancelled: 5, WrittenOff: 6 };
 export type Start = { mode: EconomyMode; policy: 'ai' | 'fixed'; seed: number };
 
 function firstAmount(max: bigint, enough: (amount: bigint) => boolean) {
@@ -68,7 +67,7 @@ export function createRuntime(config: Config, location: 'sim' | 'testnet', start
     };
   }
 
-  const { sim, agents, random } = createSimulation(start.mode, start.seed);
+  const { sim, agents, officer, random } = createSimulation(start.mode, start.seed);
   const directory = createMemoryFleetDirectory(fleetCatalog.map(({ label, capabilities }) => {
     const account = agents.get(label)!;
     return { label, name: `${label}.${config.ENS_PARENT}`, role: label, evm: account.evm, hederaAccount: account.accountId,
@@ -95,14 +94,7 @@ export function createRuntime(config: Config, location: 'sim' | 'testnet', start
       return firstAmount(maximum, (amount) => sim.pool.quote('LCOL', amount) >= buffered);
     },
     async evaluate(body) {
-      const members = sim.getMembers().map((address) => {
-        const member = sim.getMember(address);
-        return { ...member, address, status: status[member.status], joinedAt: BigInt(member.joinedAt) };
-      });
-      const ious = sim.getIOUs().map((iou) => ({
-        ...iou, state: state[iou.state], createdAt: BigInt(iou.createdAt), dueAt: BigInt(iou.dueAt), defaultedAt: BigInt(iou.defaultedAt),
-      }));
-      const result = evaluateQuotes(quoteRequest.parse(body), { members, ious }, {
+      const result = evaluateQuotes(quoteRequest.parse(body), simProjection(sim), {
         nowSec: sim.now(), roundEndSec: sim.roundWindow(sim.currentRoundId()).end, safetySec: sim.params.clearSafetySec,
         balance: sim.lusdBalance(body.buyer), availableCredit: sim.availableCredit(body.buyer), reserve: config.CASH_RESERVE_LUSD,
       });
@@ -110,7 +102,9 @@ export function createRuntime(config: Config, location: 'sim' | 'testnet', start
     },
   });
 
-  async function step() {
+  const runOfficer = start.mode === 'netted' ? createSimOfficer(sim, officer.evm, agents.get('data')!.evm,
+    config, start.policy, new Map(fleetCatalog.map(({ label }) => [agents.get(label)!.evm, label])), economy.emit) : undefined;
+  async function step(schedule?: Schedule) {
     sim.clock.advance();
     const spot = sim.spot();
     const difference = spot > reference ? spot - reference : reference - spot;
@@ -131,10 +125,17 @@ export function createRuntime(config: Config, location: 'sim' | 'testnet', start
       if (amount > 0n && sim.pool.quote(token, amount) > 0n) sim.swap(arb, token, amount, 0n);
     }
     await economy.tick();
+    await runOfficer?.(schedule);
   }
 
   return {
     location, economy, directory, backend: sim, step,
+    setDemoCash(label: 'render' | 'quant' | 'scout', amount: bigint) {
+      const member = agents.get(label)!.evm;
+      const cash = sim.lusdBalance(member);
+      if (cash > amount) sim.transferLusd(member, sim.admin, cash - amount);
+      if (cash < amount) sim.mint('LUSD', member, amount - cash);
+    },
     resetBalances: async () => {},
     preflight: async (): Promise<{ label: string; accountId: string; hbar: number }[]> => [],
     priceReference: () => reference,

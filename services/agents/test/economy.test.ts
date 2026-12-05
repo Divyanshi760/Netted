@@ -11,12 +11,13 @@ import { registerControls } from '../src/economy/control.js';
 const config = loadConfig({ AGENTS_URL: 'http://agents.local', INTERNAL_SECRET: 'data-agent-only' });
 function setup() {
   const app = new Hono();
-  const controls = registerControls(app, config, 'sim', { autoTick: false });
+  const internal = new Hono();
+  const controls = registerControls(app, config, 'sim', { autoTick: false, internalApp: internal });
   const post = (path: string, body: object = {}) => app.request(path, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
   const step = async (count: number) => { for (let i = 0; i < count; i++) await controls.step(); };
-  return { app, controls, post, step };
+  return { app, internal, controls, post, step };
 }
 
 test('writer buys a whole analyst-path report through signed x402 credit and market payment waits for delivery', async () => {
@@ -75,11 +76,12 @@ test('cash preflight refuses the full report without debiting inputs, while same
 });
 
 test('controls expose current state, protect schedules, and move the simulated pool toward a price shock', async () => {
-  const { app, post, controls, step } = setup();
-  assert.equal((await post('/scenario/start', { id: 'S3', mode: 'netted', policy: 'ai' })).status, 409);
+  const { app, internal, post, controls, step } = setup();
+  assert.equal((await post('/scenario/start', { id: 'S5', mode: 'netted', policy: 'ai' })).status, 409);
   assert.equal((await post('/scenario/start', { id: 'S2', mode: 'netted', policy: 'ai' })).status, 202);
-  assert.equal((await app.request('/internal/schedule')).status, 403);
-  const schedule = await app.request('/internal/schedule', { headers: { 'x-internal-secret': config.INTERNAL_SECRET! } });
+  assert.equal((await internal.request('/internal/schedule')).status, 403);
+  assert.equal((await app.request('/internal/schedule', { headers: { 'x-internal-secret': config.INTERNAL_SECRET! } })).status, 404);
+  const schedule = await internal.request('/internal/schedule', { headers: { 'x-internal-secret': config.INTERNAL_SECRET! } });
   assert.equal((await schedule.json()).upcoming.length, 2);
   assert.equal(Object.hasOwn(await app.request('/state').then((r) => r.json()), 'upcoming'), false);
   assert.equal((await post('/scenario/reset')).status, 200);

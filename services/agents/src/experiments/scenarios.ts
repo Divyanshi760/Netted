@@ -8,13 +8,13 @@ import { computeMetrics } from './metrics.js';
 import type { ExperimentScenario } from './runner.js';
 
 const referenceSpot = 850_000n;
-const maxSteps = 2_000; // S1/S2 run <= 480 sim seconds; production advances the clock faster than one step.
+const maxSteps = 2_000;
 
 /**
  * Drives a single scenario to completion through the real orchestrator (registerControls),
  * so the sim run exercises exactly the code path the testnet run does, then reports metrics.
  */
-function driveScenario(id: 'S1' | 'S2', config: Config): ExperimentScenario {
+function driveScenario(id: 'S1' | 'S2' | 'S3' | 'S4', config: Config): ExperimentScenario {
   return {
     id,
     async run({ mode, policy, seed }) {
@@ -55,8 +55,8 @@ function driveScenario(id: 'S1' | 'S2', config: Config): ExperimentScenario {
   };
 }
 
-export function makeScenarios(config: Config): Record<'S1' | 'S2', ExperimentScenario> {
-  return { S1: driveScenario('S1', config), S2: driveScenario('S2', config) };
+export function makeScenarios(config: Config): Record<'S1' | 'S2' | 'S3' | 'S4', ExperimentScenario> {
+  return { S1: driveScenario('S1', config), S2: driveScenario('S2', config), S3: driveScenario('S3', config), S4: driveScenario('S4', config) };
 }
 
 export type { EconomyMode };

@@ -17,3 +17,5 @@ Sim supports cash, cash-sell, and Netted with either quote policy. Live agent pu
 The simulator models Netted's economic state transitions with in-memory token balances and approvals. Network fees, token associations, and transaction submission are Hedera concerns. Run `pnpm --filter @netted/agents test` to exercise the simulator through the shared clearing vectors and contract boundary cases.
 
 `src/experiments/runner.ts` accepts scenario functions and initializes a fresh simulation for each run. Its tuning phase uses seeds 1–10 and its reporting phase uses seeds 11–30. Cash modes run one cheapest-price baseline per seed. The runner can save summaries and individual runs under `data/experiments/`.
+
+The orchestrator serves the privileged schedule on the separate loopback listener `AGENTS_INTERNAL_URL` (default `http://127.0.0.1:4006`). The data agent uses the same URL and `INTERNAL_SECRET`. The normal orchestrator listener has no `/internal/*` routes. Never proxy the internal listener. When deploying an ingress, reject the `/internal` path and its descendants under every public service prefix before forwarding or rewriting paths.

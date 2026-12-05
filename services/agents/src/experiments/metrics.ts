@@ -75,6 +75,11 @@ export function computeMetrics(opts: {
     choseSage,
   };
   if (mode === 'netted') {
+    metrics.creditorLossLusd = lusd(sum('IOUWrittenOff', 'remaining') + sim.getIOUs()
+      .filter(iou => iou.state === 'Defaulted').reduce((total, iou) => total + iou.remaining, 0n));
+    metrics.cascadeSize = Math.max(0, defaults - 1);
+    metrics.dataSpendLusd = lusd(events.filter(event => event.type === 'data.sold')
+      .reduce((total, event) => total + num(event.data.amount), 0n));
     metrics.grossDebtLusd = lusd(grossDebt);
     metrics.clearedLusd = lusd(cleared);
     metrics.savingsPct = grossDebt > 0n ? Math.round((Number(cleared) / Number(grossDebt)) * 1000) / 10 : null;
