@@ -14,10 +14,10 @@ export const hederaTestnet = defineChain({
 
 export const sepoliaClient: PublicClient = createPublicClient({
   chain: sepolia,
-  transport: http(config.sepoliaRpcUrl),
+  transport: http(config.sepoliaRpcUrl, { timeout: 7_000, retryCount: 1 }),
 });
 
 export const hederaClient: PublicClient = createPublicClient({
   chain: hederaTestnet,
-  transport: http(config.hederaRpcUrl),
+  transport: http(config.hederaRpcUrl, { timeout: 7_000, retryCount: 1 }),
 });

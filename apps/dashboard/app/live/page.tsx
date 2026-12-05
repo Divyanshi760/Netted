@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { config, ensApp, hashscan } from '../../lib/config';
 import { useFleet } from '../../lib/useFleet';
+import { useDebtGraph } from '../../lib/useDebtGraph';
 import { Ext } from '../../components/ui';
 import { SiteHeader } from '../../components/SiteHeader';
 import { LiveStrip } from '../../components/LiveStrip';
@@ -17,15 +18,16 @@ import './live.css';
 
 const NAV = [
   ['Graph', '#graph'],
+  ['Reasoning', '#reasoning'],
   ['Fleet', '#fleet'],
+  ['IOUs', '#feed'],
   ['Permissions', '#access'],
   ['Identity', '#identity'],
-  ['Reasoning', '#reasoning'],
-  ['IOUs', '#feed'],
 ] as const;
 
 export default function Live() {
   const fleet = useFleet();
+  const graph = useDebtGraph();
 
   return (
     <div className="netted-live">
@@ -40,26 +42,27 @@ export default function Live() {
           </div>
           <div className="live-intro-copy">
             <p>Track how much debt agents clear before cash settlement. View outstanding IOUs, credit limits, and audited officer decisions from Hedera and ENS on Sepolia.</p>
+            <p className="read-only-label">Read-only. This dashboard reads chain data and does not send transactions.</p>
             <ServiceHealth />
           </div>
         </section>
 
         <div className="live-totals">
-          <div className="netted-shell"><LiveStrip /></div>
+          <div className="netted-shell"><LiveStrip graph={graph} /></div>
         </div>
 
         <div className="live-graph-band">
           <div className="netted-shell">
-            <GraphPanel labeler={fleet.labeler} />
+            <GraphPanel labeler={fleet.labeler} read={graph} />
           </div>
         </div>
 
         <div className="netted-shell live-ledger">
+          <ReasoningPanel labeler={fleet.labeler} />
           <FleetPanel fleet={fleet} />
+          <FeedPanel labeler={fleet.labeler} />
           <AccessControlPanel />
           <Ensip25Panel />
-          <ReasoningPanel />
-          <FeedPanel labeler={fleet.labeler} />
         </div>
       </main>
 

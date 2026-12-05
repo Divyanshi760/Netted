@@ -6,35 +6,30 @@
  * The dashboard is read-only: it never signs or submits a transaction.
  */
 
-const env = (key: string, fallback: string): string => {
-  const v = process.env[key];
-  return v && v.length > 0 ? v : fallback;
-};
-
 export const config = {
   // --- Hedera testnet ---
-  hederaMirrorUrl: env('NEXT_PUBLIC_HEDERA_MIRROR_URL', 'https://testnet.mirrornode.hedera.com'),
-  hederaRpcUrl: env('NEXT_PUBLIC_HEDERA_RPC_URL', 'https://testnet.hashio.io/api'),
-  nettedContractEvm: env('NEXT_PUBLIC_NETTED_CONTRACT', '0x531b0Cbfa16B1509a267dEAFfB5A20ad9B04dEF0'),
-  nettedContractId: env('NEXT_PUBLIC_NETTED_CONTRACT_ID', '0.0.11718808'),
-  hcsTopicId: env('NEXT_PUBLIC_HCS_TOPIC_ID', '0.0.11727266'),
+  hederaMirrorUrl: (process.env.NEXT_PUBLIC_HEDERA_MIRROR_URL || 'https://testnet.mirrornode.hedera.com'),
+  hederaRpcUrl: (process.env.NEXT_PUBLIC_HEDERA_RPC_URL || 'https://testnet.hashio.io/api'),
+  nettedContractEvm: (process.env.NEXT_PUBLIC_NETTED_CONTRACT || '0x531b0Cbfa16B1509a267dEAFfB5A20ad9B04dEF0'),
+  nettedContractId: (process.env.NEXT_PUBLIC_NETTED_CONTRACT_ID || '0.0.11718808'),
+  hcsTopicId: (process.env.NEXT_PUBLIC_HCS_TOPIC_ID || '0.0.11727266'),
 
   // --- Sepolia / ENS ---
   // Public, keyless Sepolia RPC by default. For production, override with a rate-limited key
   // in NEXT_PUBLIC_SEPOLIA_RPC_URL (it is visible to anyone — use a separate, scoped key).
-  sepoliaRpcUrl: env('NEXT_PUBLIC_SEPOLIA_RPC_URL', 'https://ethereum-sepolia-rpc.publicnode.com'),
-  ensParent: env('NEXT_PUBLIC_ENS_PARENT', 'netted.eth'),
+  sepoliaRpcUrl: (process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL || 'https://ethereum-sepolia-rpc.publicnode.com'),
+  ensParent: (process.env.NEXT_PUBLIC_ENS_PARENT || 'netted.eth'),
 
   // --- Off-chain links (placeholders until published; override via env) ---
-  // Empty string => the landing page renders the link disabled with a "coming soon" affordance.
-  repoUrl: env('NEXT_PUBLIC_REPO_URL', ''),
-  videoUrl: env('NEXT_PUBLIC_VIDEO_URL', ''),
+  // Empty strings hide optional links.
+  repoUrl: (process.env.NEXT_PUBLIC_REPO_URL || ''),
+  videoUrl: (process.env.NEXT_PUBLIC_VIDEO_URL || ''),
 
   // --- Principals (public addresses) ---
   // The Netted agent: one key, both chains (holds OFFICER/LIQUIDATOR on Hedera, the 5 ENS setters on Sepolia).
-  nettedAgentAddress: env('NEXT_PUBLIC_NETTED_AGENT_ADDRESS', '0x1E8224183937621356022d066A628114eFF0d28F'),
+  nettedAgentAddress: (process.env.NEXT_PUBLIC_NETTED_AGENT_ADDRESS || '0x1E8224183937621356022d066A628114eFF0d28F'),
   // The human owner of netted.eth and every member name (holds resolver admin).
-  ensOwnerAddress: env('NEXT_PUBLIC_ENS_OWNER_ADDRESS', '0x0c36F7e981b298E3744727A5C00fEA37EB598436'),
+  ensOwnerAddress: (process.env.NEXT_PUBLIC_ENS_OWNER_ADDRESS || '0x0c36F7e981b298E3744727A5C00fEA37EB598436'),
 
   // --- Optional live services (health strip only). Unset => treated as offline. ---
   services: {

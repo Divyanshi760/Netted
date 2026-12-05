@@ -13,6 +13,7 @@ test('deriveStats folds the event stream into live counters', () => {
     ev('IOUIssued', { id: 2n }, 110),
     ev('ClearingApplied', { roundId: 5n, score: 3_000_000n }, 120),
     ev('ClearingApplied', { roundId: 6n, score: 2_000_000n }, 130),
+    ev('IOUSettled', { id: 1n, amount: 120_000n }, 135),
     ev('CreditLimitSet', { member: '0xabc' }, 140),
     ev('BridgeLoanIssued', { member: '0xabc' }, 150),
     ev('MemberJoined', { member: '0xa' }, 90),
@@ -23,6 +24,7 @@ test('deriveStats folds the event stream into live counters', () => {
   assert.equal(stats.iousIssued, 2);
   assert.equal(stats.clearingRounds, 2);
   assert.equal(stats.debtClearedLusd, 5_000_000n); // 3 + 2 LUSD
+  assert.equal(stats.cashSettledLusd, 120_000n);
   assert.equal(stats.officerActions, 2); // credit + bridge
   assert.equal(stats.members, 1); // 2 joined − 1 exited
   assert.equal(stats.lastEventAt, 160); // newest, order-independent

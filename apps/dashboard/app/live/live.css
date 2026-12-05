@@ -20,7 +20,7 @@
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
     align-items: end;
     gap: clamp(24px, 6vw, 96px);
-    padding-block: clamp(52px, 6.4vw, 104px) clamp(46px, 6vw, 90px);
+    padding-block: clamp(34px, 4.2vw, 68px) clamp(30px, 4vw, 60px);
   }
   .live-intro h1 {
     margin-top: 12px;
@@ -111,5 +111,67 @@
     .live-intro h1 br { display: none; }
     .live-intro-copy > p { max-width: 33ch; }
     .live-footer .netted-shell { align-items: flex-start; flex-direction: column; }
+  }
+}
+
+.netted-live {
+  .live-intro-copy > .read-only-label {
+    margin-top: 14px;
+    color: var(--color-muted);
+    font: 500 13px/1.45 var(--font-inter), sans-serif;
+    letter-spacing: normal;
+  }
+  .summary-source {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px 18px;
+    padding: 11px 15px;
+    color: var(--color-muted);
+    font-size: 12px;
+  }
+  .summary-updates { border-top: 1px solid var(--color-edge-strong); }
+  .summary-updates .read-status { margin: 0; }
+  .summary-updates .state { padding: 5px 0; text-align: left; }
+  .summary-metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; }
+  .summary-metrics > div { min-width: 0; border: 1px solid var(--color-edge); border-left: 0; padding: 12px 15px; }
+  .summary-metrics > div:last-child { border-right: 0; }
+  .summary-metrics dt { color: var(--color-muted); font-size: 12px; }
+  .summary-metrics dd { font: 500 clamp(17px, 2vw, 27px)/1.2 var(--font-jetbrains), monospace; margin-top: 5px; min-height: 1.2em; }
+  .metric-skeleton, .read-skeleton { display: block; background: currentColor; opacity: .13; border-radius: 2px; }
+  .metric-skeleton { width: min(70px, 100%); height: .9em; }
+  .read-skeleton { width: min(230px, 85%); height: 12px; margin: 0 auto 12px; }
+  .read-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; color: var(--color-muted); font-size: 12px; margin: 0 0 8px; }
+  .live-graph-band .read-status { color: #c3bfaf; }
+  .read-retry { min-height: 32px; border: 1px solid currentColor; padding: 3px 8px; cursor: pointer; font-size: 12px; }
+  .read-retry:disabled { opacity: .6; cursor: default; }
+  .state .read-retry { margin-inline-start: 10px; }
+  .graph-frame { display: grid; min-height: clamp(170px,22vw,240px); align-items: stretch; }
+  .graph-frame > .state { align-self: center; }
+  .graph-obligations { overflow-x: auto; margin-top: 12px; }
+  .graph-obligations summary, .audit-more summary, .audit-details summary { cursor: pointer; padding-block: 7px; }
+  .graph-obligations table.grid th { color: #c3bfaf; }
+  .graph-obligations table.grid td, .graph-obligations table.grid th { border-color: #565346; }
+  .graph-obligations table.grid td { overflow-wrap: anywhere; }
+  .audit-card { padding: 14px 16px; }
+  .audit-card-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
+  .audit-card-top h3 { font-size: 18px; font-weight: 600; text-transform: capitalize; overflow-wrap: anywhere; }
+  .audit-card-top h3 span { font-weight: 400; }
+  .audit-card-top + p { margin-top: 3px; font-size: 13px; overflow-wrap: anywhere; }
+  .audit-correction { border-left: 2px solid var(--color-accent); margin-top: 10px; padding-inline-start: 10px; overflow-wrap: anywhere; }
+  .audit-details p { margin-block: 5px; color: var(--color-muted); overflow-wrap: anywhere; }
+  .audit-links { display: flex; flex-wrap: wrap; gap: 5px 15px; border-top: 1px solid var(--color-edge); margin-top: 10px; padding-top: 10px; font-size: 12px; }
+  .copy-value { display: inline-flex; align-items: center; gap: 4px; }
+  .feed-row { display: grid; grid-template-columns: 5rem minmax(0,1fr) auto; align-items: center; gap: 8px 14px; padding: 11px 15px; border-bottom: 1px solid var(--color-edge); }
+  #feed .audit-more { padding-inline: 15px; }
+  @media (max-width: 850px) {
+    .summary-metrics { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  }
+  @media (max-width: 620px) {
+    .summary-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .feed-row { grid-template-columns: minmax(0,1fr) auto; }
+    .feed-row > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+    .feed-row > .tag { justify-self: start; }
+    .graph-obligations table.grid td, .graph-obligations table.grid th { padding-inline: 5px; }
   }
 }

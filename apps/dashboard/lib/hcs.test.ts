@@ -49,3 +49,19 @@ test('pairDecisions flags a tampered reasonHash and a missing exec', () => {
   assert.equal(pairDecisions([decisionMsg, badExec].map(parseMessage))[0].hashMatch, false);
   assert.equal(pairDecisions([decisionMsg].map(parseMessage))[0].hashMatch, false); // no exec yet
 });
+
+test('a correction attaches to the original decision without rewriting its hash', () => {
+  const correction: MirrorTopicMessage = {
+    consensus_timestamp: '1796472983.0',
+    message: b64(JSON.stringify({
+      type: 'correction', corrects: { topic: '0.0.11727266', sequence: 22 },
+      correctAddress: '0x0bbb', correctLabel: 'editor', recordedLabel: 'render',
+    })),
+    sequence_number: 78,
+  };
+  const [row] = pairDecisions([correction, execMsg, decisionMsg].map(parseMessage));
+  assert.equal(row.correction?.seq, 78);
+  assert.equal(row.correction?.body.correctLabel, 'editor');
+  assert.equal(row.hashMatch, true);
+  assert.equal(row.recomputedHash, expectedHash);
+});

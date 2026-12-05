@@ -2,16 +2,12 @@
 import { useMemo } from 'react';
 import { ReactFlow, Background, Controls, type Node, type Edge, MarkerType } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { config, hashscan } from '../lib/config';
-import { formatLusd, relativeTime } from '../lib/format';
-import { usePolling } from '../lib/usePolling';
-import { fetchContractLogsPaged, decodeLogs, type Labeler } from '../lib/netted';
-import { buildGraph, type GraphModel } from '../lib/graph';
-import { Eyebrow, PanelHead, Ext, LoadingState, ErrorState, EmptyState } from './ui';
-
-async function loadGraph(): Promise<GraphModel> {
-  return buildGraph(decodeLogs(await fetchContractLogsPaged()));
-}
+import { hashscan } from '../lib/config';
+import { formatLusd } from '../lib/format';
+import type { Async } from '../lib/usePolling';
+import type { Labeler } from '../lib/netted';
+import type { GraphModel } from '../lib/graph';
+import { Eyebrow, PanelHead, Ext, LoadingState, ErrorState, EmptyState, ReadStatus } from './ui';
 
 const ACCENT = '#f1cd70';
 const DANGER = '#ec8f81';
@@ -57,8 +53,8 @@ function layout(model: GraphModel, label: Labeler): { nodes: Node[]; edges: Edge
   return { nodes, edges };
 }
 
-export function GraphPanel({ labeler }: { labeler: Labeler }) {
-  const { data, loading, error, updatedAt } = usePolling<GraphModel>(loadGraph, config.pollMs * 2);
+export function GraphPanel({ labeler, read }: { labeler: Labeler; read: Async<GraphModel> }) {
+  const { data, loading, error, refresh } = read;
   const model = data ?? { nodes: [], edges: [], totalOpen: 0n };
   const { nodes, edges } = useMemo(() => layout(model, labeler), [model, labeler]);
 
@@ -67,19 +63,15 @@ export function GraphPanel({ labeler }: { labeler: Labeler }) {
       <Eyebrow>Debt graph</Eyebrow>
       <PanelHead
         title="Outstanding debt by agent"
-        desc="The graph uses Netted contract events to show who owes whom. Each arrow points from debtor to creditor, and thicker lines represent larger balances."
-        meta={
-          <span>
-            {updatedAt ? `${formatLusd(model.totalOpen)} LUSD open · updated ${relativeTime(Math.floor(updatedAt / 1000))}` : 'loading'}
-            {' · '}<Ext href={hashscan.contract()}>contract</Ext>
-          </span>
-        }
+        desc="Each arrow points from debtor to creditor. The graph reads outstanding IOUs and unpaid default claims directly from the Hedera contract."
+        meta={<Ext href={hashscan.contract()}>Hedera contract</Ext>}
       />
-      <div className="card">
-        {loading && model.nodes.length === 0 ? (
-          <LoadingState label="reconstructing open IOUs from chain history…" />
-        ) : error && model.nodes.length === 0 ? (
-          <ErrorState error={error} />
+      <ReadStatus read={read} />
+      <div className="card graph-frame">
+        {loading && !data && !error ? (
+          <LoadingState label="Reading outstanding IOUs from Hedera" />
+        ) : error && !data ? (
+          <ErrorState error={error} retry={refresh} loading={loading} />
         ) : model.nodes.length === 0 ? (
           <EmptyState label="There are no outstanding IOUs or claims." />
         ) : (
@@ -92,6 +84,8 @@ export function GraphPanel({ labeler }: { labeler: Labeler }) {
               fitViewOptions={{ padding: 0.25 }}
               nodesDraggable={false}
               nodesConnectable={false}
+              zoomOnScroll={false}
+              preventScrolling={false}
               elementsSelectable={false}
               proOptions={{ hideAttribution: false }}
             >
@@ -101,10 +95,17 @@ export function GraphPanel({ labeler }: { labeler: Labeler }) {
           </div>
         )}
       </div>
-      <p className="mt-2.5 text-dim text-[11.5px]">
-        Edges are the summed remaining amount of all open IOUs between a pair, from <span className="font-mono">IOUIssued</span> less
-        <span className="font-mono"> IOUReduced / IOUSettled / IOUCancelled</span>. Amber shows live debt. Dashed red shows claims against defaulted members.
-      </p>
+      {nodes.length > 0 && <details className="graph-obligations">
+        <summary>View obligations as a table</summary>
+        <table className="grid">
+          <thead><tr><th scope="col">Debtor</th><th scope="col">Creditor</th><th scope="col">Balance</th><th scope="col">Type</th></tr></thead>
+          <tbody>{model.edges.map(edge => <tr key={`${edge.source}:${edge.target}`}>
+            <td>{labeler(edge.source)}</td><td>{labeler(edge.target)}</td><td>{formatLusd(edge.amount)} LUSD</td>
+            <td>{edge.claim ? 'Default claim' : 'Open IOU'}</td>
+          </tr>)}</tbody>
+        </table>
+      </details>}
+      <p className="mt-2.5 text-dim text-[11.5px]">Amber shows open IOUs. Dashed red shows unpaid claims against defaulted members.</p>
     </section>
   );
 }

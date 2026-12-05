@@ -12,13 +12,13 @@ export function ClearingDiagram() {
   const [cleared, setCleared] = useState(false);
 
   return (
-    <section className="clearing" aria-labelledby="clearing-heading">
+    <section id="clearing" className="clearing" aria-labelledby="clearing-heading">
       <div className="shell clearing-layout">
         <div className="clearing-copy">
           <div>
-            <p className="kicker kicker-light"><span className="signal" /> Hedera testnet</p>
+            <p className="kicker kicker-light"><span className="signal" /> Illustration from testnet round 1085</p>
             <h2 id="clearing-heading">Clearing without cash transfers</h2>
-            <p>In this testnet round, three 1 LUSD debts formed a loop. Netted cleared all three without a transfer between the agents.</p>
+            <p>Each agent owes 1 LUSD and is owed 1 LUSD. Clearing cancels both sides, so each participant’s net position stays the same. The transaction still incurred HBAR network fees.</p>
           </div>
           <dl className="clearing-stats" aria-label="Recorded testnet result">
             <div><dt>Round</dt><dd>1085</dd></div>
@@ -37,9 +37,9 @@ export function ClearingDiagram() {
           </div>
 
           <div className="diagram" data-cleared={cleared} aria-hidden="true">
-            <div className="edge edge-one"><span>1 LUSD</span></div>
-            <div className="edge edge-two"><span>1 LUSD</span></div>
-            <div className="edge edge-three"><span>1 LUSD</span></div>
+            <div className="edge edge-one"><span>{cleared ? 'Cleared' : '1 LUSD'}</span></div>
+            <div className="edge edge-two"><span>{cleared ? 'Cleared' : '1 LUSD'}</span></div>
+            <div className="edge edge-three"><span>{cleared ? 'Cleared' : '1 LUSD'}</span></div>
 
             {agents.map(({ id, account, caption }) => (
               <div key={id} className={`diagram-node node-${id}`}>
@@ -56,7 +56,7 @@ export function ClearingDiagram() {
 
           <div className="diagram-footer">
             <span aria-live="polite">
-              {cleared ? 'All three IOUs cleared. Wallet balances stayed the same.' : 'Writer owes Analyst, Analyst owes Sage, and Sage owes Writer.'}
+              {cleared ? 'All three IOUs cleared. No LUSD moved between wallets.' : 'Writer owes Analyst, Analyst owes Sage, and Sage owes Writer. Each debt is 1 LUSD.'}
             </span>
             <a href="https://hashscan.io/testnet/transaction/0x4d2ef0a937b6c94597f1f58d92bc2f702877444455ac53c6a13cbc67cc9483c1">Finalization <span aria-hidden="true">↗</span></a>
           </div>

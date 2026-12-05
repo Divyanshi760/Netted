@@ -4,27 +4,30 @@ import { formatLusd, formatLcol, relativeTime, isoUtc, NA } from '../lib/format'
 import type { FleetData } from '../lib/useFleet';
 import { usePolling, type Async } from '../lib/usePolling';
 import { fetchLineage, type MemberRecords, type LineageEntry } from '../lib/ens';
-import { Eyebrow, PanelHead, StatusPill, HexLink, Na, Ext, LoadingState, ErrorState, EmptyState } from './ui';
+import { Eyebrow, PanelHead, StatusPill, HexLink, Na, Ext, LoadingState, ErrorState, EmptyState, ReadStatus } from './ui';
 
 function LineageStrip() {
-  const { data } = usePolling<LineageEntry[]>(fetchLineage, 30_000);
+  const read = usePolling<LineageEntry[]>(fetchLineage, 30_000);
+  const { data, error, loading, refresh } = read;
+  if (error && !data) return <ErrorState error={error} retry={refresh} loading={loading} />;
   const entries = data ?? [];
   if (entries.length === 0) return null;
   return (
     <div className="card p-4 mt-3">
+      <ReadStatus read={read} />
       <div className="text-[11px] uppercase tracking-wide text-dim mb-2">Regrow lineage</div>
       <div className="flex flex-col gap-2">
         {entries.map((e) => (
           <div key={e.pruned} className="flex flex-wrap items-center gap-2 text-[12.5px]">
             <Ext href={ensApp(`${e.pruned}.${config.ensParent}`)} className="font-semibold">{e.pruned}</Ext>
-            <span className="pill pruned">{e.prunedStatus ?? 'pruned'}</span>
+            <span className="pill pruned">{e.prunedStatus ?? 'Status unavailable'}</span>
             <span className="text-dim">→ replaced by</span>
             {e.replacement ? (
               <>
                 <Ext href={ensApp(`${e.replacement}.${config.ensParent}`)} className="font-semibold">{e.replacement}</Ext>
                 <span className="text-dim font-mono text-[11px]">netted.replaces={e.pruned}</span>
                 <span className={`pill ${e.replacementJoined ? 'active' : 'none'}`}>
-                  {e.replacementJoined ? (e.replacementStatus ?? 'active') : 'spawned · not joined on-chain'}
+                  {e.replacementJoined === null ? 'Membership unavailable' : e.replacementJoined ? 'Joined on Hedera' : 'Registered name · has not joined Hedera'}
                 </span>
                 {e.replacementHederaEvm && <HexLink value={e.replacementHederaEvm} />}
               </>
@@ -87,18 +90,20 @@ export function FleetPanel({ fleet }: { fleet: Async<FleetData> }) {
       <Eyebrow>Fleet &amp; credit state</Eyebrow>
       <PanelHead
         title="Agent credit and collateral"
-        desc="Status, credit limits, outstanding balances, and deposits come from each agent’s ENS resolver on Sepolia. These records refresh every 10 seconds."
-        meta={fleet.updatedAt ? `updated ${relativeTime(Math.floor(fleet.updatedAt / 1000))}` : 'loading'}
+        desc="Agent names and payment addresses resolve on Sepolia. Credit, balances and status are ENS records relayed from Hedera and may lag the contract."
+        meta={<Ext href={ensApp(config.ensParent)}>ENS namespace</Ext>}
       />
+      <ReadStatus read={fleet} />
+      {members.some(member => member.failedReads) && <p className="read-status">Some ENS records could not be read. Unavailable cells are marked below.</p>}
       <div className="card">
-        {fleet.loading && members.length === 0 ? (
+        {fleet.loading && !fleet.data && !fleet.error ? (
           <LoadingState label="resolving netted.fleet on Sepolia…" />
-        ) : fleet.error && members.length === 0 ? (
-          <ErrorState error={fleet.error} />
+        ) : fleet.error && !fleet.data ? (
+          <ErrorState error={fleet.error} retry={fleet.refresh} loading={fleet.loading} />
         ) : members.length === 0 ? (
           <EmptyState label="No agents are listed in the ENS fleet record." />
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="ENS fleet table">
             <table className="grid">
               <thead>
                 <tr>
@@ -116,11 +121,10 @@ export function FleetPanel({ fleet }: { fleet: Async<FleetData> }) {
           </div>
         )}
       </div>
-      <LineageStrip />
-      <p className="mt-2.5 text-dim text-[11.5px]">
-        Credit, outstanding and updated-at are the <span className="font-mono">netted.creditLimit / outstanding / updatedAt</span> text records;
-        the Hedera address is the ENSIP-11 <span className="font-mono">addr(coinType 2147483944)</span> record. Click a name for the ENS app, a resolver for Sepolia Etherscan.
-      </p>
+      {fleet.data && <LineageStrip />}
+      <details className="audit-more"><summary>ENS record details</summary>
+        <p>Credit limits, balances and timestamps use the Netted text records. The Hedera EVM address is resolved through the ENSIP-11 coin-type record.</p>
+      </details>
     </section>
   );
 }

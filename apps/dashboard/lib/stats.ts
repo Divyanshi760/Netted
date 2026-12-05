@@ -10,6 +10,7 @@ import { config } from './config';
 export interface ChainStats {
   /** Σ of ClearingApplied.score — total debt cancelled by loops, in LUSD base units. */
   debtClearedLusd: bigint;
+  cashSettledLusd: bigint;
   /** Number of finalized clearing rounds (ClearingApplied). */
   clearingRounds: number;
   /** IOUs ever issued (IOUIssued count). */
@@ -30,6 +31,7 @@ const OFFICER_EVENTS = new Set([
 /** Fold the decoded event stream into the headline counters. Order-independent. */
 export function deriveStats(events: NettedEvent[]): ChainStats {
   let debtClearedLusd = 0n;
+  let cashSettledLusd = 0n;
   let clearingRounds = 0;
   let iousIssued = 0;
   let officerActions = 0;
@@ -43,6 +45,9 @@ export function deriveStats(events: NettedEvent[]): ChainStats {
       case 'ClearingApplied':
         clearingRounds += 1;
         debtClearedLusd += (ev.args.score as bigint) ?? 0n;
+        break;
+      case 'IOUSettled':
+        cashSettledLusd += (ev.args.amount as bigint) ?? 0n;
         break;
       case 'IOUIssued':
         iousIssued += 1;
@@ -60,6 +65,7 @@ export function deriveStats(events: NettedEvent[]): ChainStats {
 
   return {
     debtClearedLusd,
+    cashSettledLusd,
     clearingRounds,
     iousIssued,
     officerActions,

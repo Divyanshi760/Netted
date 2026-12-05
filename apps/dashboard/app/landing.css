@@ -45,7 +45,7 @@
   .button-outline:hover { background: var(--ink); color: var(--chalk); }
   .text-link { display: inline-flex; align-items: center; gap: 8px; width: fit-content; font-size: 15px; font-weight: 600; }
 
-  .hero { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); align-items: end; gap: clamp(24px, 5vw, 80px); padding-block: clamp(64px, 7.3vw, 120px) clamp(55px, 6vw, 94px); }
+  .hero { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); align-items: end; gap: clamp(24px, 5vw, 80px); padding-block: clamp(36px, 5vw, 78px) clamp(27px, 3.1vw, 50px); }
   .hero h1 { font-size: var(--netted-hero-size); font-weight: 500; line-height: .98; letter-spacing: -.058em; }
   .hero-copy { padding-bottom: 3px; max-width: 430px; }
   .hero-copy p { font-size: clamp(18px, 1.9vw, 26px); line-height: 1.17; letter-spacing: -.045em; text-wrap: pretty; }
@@ -214,8 +214,6 @@
 
   @media (max-width: 620px) {
     .split, .clearing-copy { grid-template-columns: 1fr; }
-    .hero { padding-block: 50px 46px; }
-    .hero-links { margin-top: 20px; }
     .clearing-copy { gap: 17px; }
     .clearing-copy p:not(.kicker) { max-width: 100%; margin-top: 9px; }
     .diagram { --node-width: 28%; --near: 4%; --far: 68%; --top: 13%; --bottom: 69%; --node-height: 52px; min-height: 285px; }
@@ -223,7 +221,7 @@
     .edge span { font-size: 9px; }
     .diagram-toolbar, .diagram-footer { min-height: 53px; }
     .diagram-footer { align-items: flex-start; font-size: 12px; }
-    .diagram-switch button { padding-inline: 8px; min-height: 32px; font-size: 12px; }
+    .diagram-switch button { padding-inline: 8px; min-height: 44px; font-size: 12px; }
     .steps { grid-template-columns: 1fr; }
     .steps li + li { border-left: 0; border-top: 1px solid var(--line); }
     .step-glyph { height: 86px; }
@@ -239,18 +237,66 @@
     background: var(--coal);
     color: var(--chalk);
   }
-  .rail-figure figcaption {
-    display: flex;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 6px 16px;
-    border-bottom: 1px solid #555346;
+  .rail-figure summary, .rail-figure > p {
     padding: 12px clamp(12px, 2vw, 26px);
   }
-  .rail-figure figcaption span:last-child { color: var(--ash); font-size: 13px; }
+  .rail-figure summary { cursor: pointer; }
+  .rail-figure > p { border-top: 1px solid #555346; color: var(--ash); font-size: 13px; }
+  .rail-figure .state { min-height: 280px; color: var(--chalk); }
   .landing-live { display: grid; gap: 22px; margin-top: 38px; }
   .landing-live > a { justify-self: start; }
   @media (max-width: 620px) {
     .rail-figure .rf-dark { height: 300px; }
+  }
+}
+
+.netted-landing {
+  .hero-proof {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-top: 1px solid var(--line);
+    margin: 0;
+    padding-block: 18px 23px;
+    gap: 12px 20px;
+  }
+  .hero-proof div { min-width: 0; }
+  .hero-proof dt { font-size: clamp(25px, 3vw, 44px); line-height: 1; letter-spacing: -.05em; }
+  .hero-proof a:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .hero-proof dd { margin: 7px 0 0; color: var(--muted); font-size: 13px; line-height: 1.35; }
+  .section-copy { margin-top: 18px; }
+  .scenario-ledger dd { font-variant-numeric: tabular-nums; }
+  .quote-choice { display: block; font-size: 11px; color: var(--muted); }
+  .quote-table th, .quote-table td { overflow-wrap: anywhere; }
+  .officer-steps { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding: 0; margin: 0; list-style: none; }
+  .officer-steps li { padding: 14px 16px 16px 0; border-top: 1px solid #24242145; }
+  .officer-steps h3 { font-size: 20px; }
+  .officer-steps p, .officer-case p, .evidence-block p { color: var(--muted); }
+  .officer-case { border-top: 1px solid #24242160; margin-top: 28px; padding-top: 24px; }
+  .officer-case h3, .evidence-block h3 { font-size: clamp(24px, 3vw, 40px); letter-spacing: -.045em; line-height: 1.1; }
+  .officer-case h3 + p, .evidence-block h3 + p { margin-top: 10px; max-width: 63ch; }
+  .officer-case .proof-links, .evidence-block .proof-links { margin-top: 15px; }
+  .evidence-block { border-top: 1px solid var(--line); padding-block: 24px 30px; }
+  .clearing-bar { display: flex; min-height: 54px; background: var(--paper-deep); }
+  .clearing-bar span { display: grid; place-items: center; font: 500 13px var(--font-jetbrains), monospace; }
+  .clearing-bar span:first-child { background: var(--amber); }
+  .bar-labels { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .evidence-table { margin-top: 18px; font-variant-numeric: tabular-nums; }
+  .evidence-note .text-link { font-size: inherit; text-decoration: underline; text-underline-offset: 2px; }
+  .evidence-note { margin-top: 12px; max-width: 86ch; color: var(--muted); font-size: 14px; }
+  .capital-note { margin-top: 22px; border-block: 1px solid var(--line); padding-block: 12px; }
+  .capital-note summary { cursor: pointer; }
+  .diagram .edge, .diagram .diagram-node { transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, opacity 180ms ease; }
+  .diagram[data-cleared=true] .edge span { text-decoration: none; }
+  .diagram[data-cleared=true] .edge { opacity: .78; }
+  @media (max-width: 620px) {
+    .hero { gap: 16px; padding-block: 28px 24px; }
+    .hero-links { margin-top: 15px; gap: 7px 12px; }
+    .hero-proof { gap: 9px; }
+    .hero-proof dd { font-size: 11px; }
+    .officer-steps { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .quote-table td,.quote-table th { padding-inline: 6px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .diagram .edge, .diagram .diagram-node { transition: none; }
   }
 }

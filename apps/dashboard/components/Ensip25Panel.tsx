@@ -3,7 +3,7 @@ import { config, etherscan, ensApp } from '../lib/config';
 import { shortHex } from '../lib/format';
 import { usePolling } from '../lib/usePolling';
 import { fetchAgentRegistrations, fetchLinkedAccounts, type AgentRegistration, type LinkedAccount } from '../lib/ens';
-import { Eyebrow, PanelHead, Check, Ext, Na, LoadingState, ErrorState, EmptyState } from './ui';
+import { Eyebrow, PanelHead, Check, Ext, Na, LoadingState, ErrorState, EmptyState, ReadStatus } from './ui';
 import { shortHex as short } from '../lib/format';
 
 function chainName(id: number): string {
@@ -11,12 +11,15 @@ function chainName(id: number): string {
 }
 
 function LinkedAccountsBlock() {
-  const { data } = usePolling<LinkedAccount[]>(fetchLinkedAccounts, 30_000);
+  const read = usePolling<LinkedAccount[]>(fetchLinkedAccounts, 30_000);
+  const { data, error, loading, refresh } = read;
+  if (error && !data) return <ErrorState error={error} retry={refresh} loading={loading} />;
   const rows = data ?? [];
   if (rows.length === 0) return null;
   const fmtExp = (s: number) => (s ? new Date(s * 1000).toISOString().slice(0, 10) : 'Not available');
   return (
     <div className="mt-4">
+      <ReadStatus read={read} />
       <div className="text-[11px] uppercase tracking-wide text-dim mb-2">ENSIP-28 · linked accounts (signed consent, read live)</div>
       <div className="card overflow-x-auto">
         <table className="grid">
@@ -48,7 +51,8 @@ const ENS_CHAIN_ID_LABEL = '11155111';
 
 export function Ensip25Panel() {
   // Structural, not fast-moving: poll slowly (30s) to spare the public RPC.
-  const { data, loading, error } = usePolling<AgentRegistration[]>(fetchAgentRegistrations, 30_000);
+  const read = usePolling<AgentRegistration[]>(fetchAgentRegistrations, 30_000);
+  const { data, loading, error, refresh } = read;
   const regs = data ?? [];
   const registry = regs[0]?.registry;
 
@@ -57,9 +61,10 @@ export function Ensip25Panel() {
       <Eyebrow>ENSIP-25 · ERC-8004 identity</Eyebrow>
       <PanelHead
         title="Agent identity and account verification"
-        desc="ENSIP-25 records link agent names to ERC-8004 registrations. ENSIP-28 records identify the accounts each agent has signed for. The dashboard reads both on Sepolia."
+        desc="ENSIP-25 records link agent names to ERC-8004 registrations. ENSIP-28 records identify the accounts each agent has signed for. This view checks the registered subset on Sepolia. Financial membership is tracked separately on Hedera."
       />
 
+      <ReadStatus read={read} />
       {registry && (
         <div className="card p-4 mb-3">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[12.5px]">
@@ -80,14 +85,14 @@ export function Ensip25Panel() {
       )}
 
       <div className="card">
-        {loading && regs.length === 0 ? (
+        {loading && !data && !error ? (
           <LoadingState label="reading agent-registration records on Sepolia…" />
-        ) : error && regs.length === 0 ? (
-          <ErrorState error={error} />
+        ) : error && !data ? (
+          <ErrorState error={error} retry={refresh} loading={loading} />
         ) : regs.length === 0 ? (
           <EmptyState label="No ERC-8004 registrations found." />
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="ENSIP-25 registrations">
             <table className="grid">
               <thead>
                 <tr>

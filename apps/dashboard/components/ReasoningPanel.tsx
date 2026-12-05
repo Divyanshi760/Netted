@@ -1,87 +1,98 @@
 'use client';
-import { config, hashscan } from '../lib/config';
+import { config, etherscan, hashscan } from '../lib/config';
+import { formatUnits } from 'viem';
 import { relativeTime, isoUtc, shortHex } from '../lib/format';
 import { usePolling } from '../lib/usePolling';
 import { fetchTopicMessages, parseMessage, pairDecisions, type DecisionRow } from '../lib/hcs';
-import { Eyebrow, PanelHead, Ext, LoadingState, ErrorState, EmptyState } from './ui';
+import type { Labeler } from '../lib/netted';
+import { PanelHead, Ext, LoadingState, ErrorState, EmptyState, ReadStatus, CopyValue } from './ui';
 
-async function loadTrail(): Promise<DecisionRow[]> {
-  const messages = await fetchTopicMessages(60);
-  return pairDecisions(messages.map(parseMessage));
+async function loadTrail() {
+  return pairDecisions((await fetchTopicMessages()).map(parseMessage));
 }
 
-function toneForKind(kind: string): string {
-  if (kind.includes('default') || kind === 'liquidation') return 'danger';
-  if (kind === 'bridge_loan' || kind.includes('fleet')) return 'warn';
-  return 'accent';
+function actionLabel(value: unknown) {
+  if (!value || typeof value !== 'object') return null;
+  const chosen = value as Record<string, unknown>;
+  const amount = (key: string, token: 'LUSD' | 'LCOL') => {
+    const raw = chosen[key];
+    if (typeof raw !== 'string' || !/^\d+$/.test(raw)) return null;
+    return `${formatUnits(BigInt(raw), token === 'LUSD' ? 6 : 8)} ${token}`;
+  };
+  return amount('limit', 'LUSD') ?? amount('principal', 'LUSD') ?? amount('lcolIn', 'LCOL')
+    ?? (typeof chosen.label === 'string' ? chosen.label : null);
 }
 
-function ReasonCard({ row }: { row: DecisionRow }) {
+function ReasonCard({ row, labeler }: { row: DecisionRow; labeler: Labeler }) {
   const d = row.decision.body;
   const exec = row.exec?.body;
-  const chosen = d.chosen as { action?: string; amount?: string; id?: string };
+  const correction = row.correction?.body;
+  const amount = actionLabel(d.chosen);
+  const subject = correction?.correctLabel ?? labeler(d.subject);
+  const tx = exec?.tx && /^0x[0-9a-f]{64}$/i.test(exec.tx) ? exec.tx : null;
+  const txLink = tx && (d.kind === 'regrow' ? etherscan.tx(tx) : hashscan.tx(tx));
+  const status = exec?.status === 'ok' ? 'Executed' : exec?.status === 'skipped' ? 'Skipped'
+    : exec?.status ?? (d.kind === 'quote' ? 'Recommendation' : 'No execution in this view');
+
   return (
-    <article className="card p-4">
-      <div className="flex items-center gap-2.5 flex-wrap mb-2">
-        <span className={`tag ${toneForKind(d.kind)}`}>{d.kind.replace(/_/g, ' ')}</span>
-        <span className="font-semibold tracking-[-0.01em]">{d.subject.replace(`.${config.ensParent}`, '')}</span>
-        <span className="text-dim">→</span>
-        <span className="font-mono text-[12px] text-muted">{chosen.action ?? chosen.id ?? 'Action unavailable'}{chosen.amount ? ` · ${chosen.amount}` : ''}</span>
-        <span className="tag">{d.policy}</span>
-        <span className="tag">llm: {d.llm}{d.model ? ` (${d.model})` : ''}</span>
-        <span className="ml-auto font-mono text-[11px] text-dim" title={isoUtc(row.decision.at)}>{relativeTime(row.decision.at)}</span>
+    <article id={`decision-${row.decision.seq}`} className="card audit-card">
+      <div className="audit-card-top">
+        <h3>{d.kind.replace(/_/g, ' ')} <span>· {subject}</span></h3>
+        <span className="font-mono text-[11px]" title={isoUtc(row.decision.at)}>{relativeTime(row.decision.at)}</span>
       </div>
-
-      <p className="text-muted text-[13px]">{d.reason || <span className="italic text-dim">no reason recorded</span>}</p>
-
-      {d.alternatives && d.alternatives.length > 0 && (
-        <p className="text-dim text-[11.5px] mt-1.5">alternatives considered: <span className="font-mono">{d.alternatives.join(', ')}</span></p>
+      <p className="text-muted">{status}{amount ? ` · ${amount}` : ''}{d.llm === 'ok' && d.model ? ` · ${d.model}` : ''}</p>
+      {correction && row.correction && (
+        <p className="audit-correction">
+          <strong>Address corrected on HCS.</strong> Seq {row.decision.seq} recorded {correction.recordedLabel ?? 'a different address'}. Seq {row.correction.seq} identifies {correction.correctLabel ?? shortHex(correction.correctAddress)} as the intended subject. <Ext href={hashscan.topicMessage(row.correction.seq)}>Read correction</Ext>
+        </p>
       )}
-
-      <div className="flex items-center gap-x-5 gap-y-2 flex-wrap mt-3 pt-3 border-t border-edge text-[12px]">
-        <span className="font-mono text-[11px] flex items-center gap-2">
-          {row.hashMatch ? (
-            <><span className="text-accent font-bold">hash matches ✓</span><span className="text-dim">keccak256(decision) = exec.reasonHash</span></>
-          ) : row.exec ? (
-            <span className="text-danger font-bold">hash mismatch ✗</span>
-          ) : (
-            <span className="text-dim">awaiting exec…</span>
-          )}
-        </span>
-        <span className="font-mono text-[11px] text-dim">{shortHex(row.recomputedHash, 10, 6)}</span>
-        <span className="ml-auto flex items-center gap-3">
-          {exec && <span className={`tag ${exec.status === 'ok' ? 'accent' : exec.status === 'reverted' ? 'danger' : ''}`}>{exec.status}</span>}
-          <Ext href={hashscan.topicMessage(row.decision.seq)} className="font-mono text-[11px]">decision #{row.decision.seq}</Ext>
-          {row.exec && <Ext href={hashscan.topicMessage(row.exec.seq)} className="font-mono text-[11px]">exec #{row.exec.seq}</Ext>}
-          {exec?.tx && exec.tx.startsWith('0x') && <Ext href={hashscan.tx(exec.tx)} className="font-mono text-[11px]">tx</Ext>}
-        </span>
+      <div className="audit-links">
+        <Ext href={hashscan.topicMessage(row.decision.seq)}>Decision #{row.decision.seq}</Ext>
+        {row.exec && <Ext href={hashscan.topicMessage(row.exec.seq)}>Execution #{row.exec.seq}</Ext>}
+        {tx && txLink && <Ext href={txLink}>Transaction {shortHex(tx, 8, 4)}</Ext>}
+        {row.exec && <span className={row.hashMatch ? 'text-muted' : 'text-danger'}>{row.hashMatch ? 'HCS hash matches' : 'HCS hash mismatch'}</span>}
       </div>
+      <details className="audit-details">
+        <summary>Original decision and hash</summary>
+        <p>{d.reason || 'No reason was recorded.'}</p>
+        {d.alternatives?.length ? <p>Alternatives: {d.alternatives.join(', ')}</p> : null}
+        <p>Policy: {d.policy} · Model status: {d.llm}</p>
+        <p><code title={row.recomputedHash}>{shortHex(row.recomputedHash, 12, 8)}</code> <CopyValue value={row.recomputedHash} label="decision hash" /></p>
+        {tx && <p><code title={tx}>{shortHex(tx, 12, 8)}</code> <CopyValue value={tx} label="transaction hash" /></p>}
+      </details>
     </article>
   );
 }
 
-export function ReasoningPanel() {
-  const { data, loading, error, updatedAt } = usePolling<DecisionRow[]>(loadTrail, config.pollMs);
+export function ReasoningPanel({ labeler }: { labeler: Labeler }) {
+  const read = usePolling(loadTrail, config.pollMs);
+  const { data, loading, error, refresh } = read;
   const rows = data ?? [];
-  const verified = rows.filter((r) => r.hashMatch).length;
-
+  const priority = rows.find(row => row.decision.seq === 81 && row.decision.body.kind === 'liquidation');
+  const corrected = rows.filter(row => row !== priority && row.correction);
+  const recent = rows.filter(row => row !== priority && !row.correction);
   return (
-    <section id="reasoning" className="mt-11 scroll-mt-20">
-      <Eyebrow>Agent reasoning &amp; audit trail</Eyebrow>
+    <section id="reasoning">
       <PanelHead
         title="Officer decisions and execution"
-        desc="Review what the officer decided and what executed. The dashboard hashes the original decision message and checks it against the hash in the execution record."
-        meta={<span>{updatedAt ? `${verified}/${rows.length} verified · updated ${relativeTime(Math.floor(updatedAt / 1000))}` : 'loading'} · <Ext href={hashscan.topic()}>topic {config.hcsTopicId}</Ext></span>}
+        desc="Decision and execution records come from Hedera Consensus Service. Hash checks use the original decision bytes. The explorer receipt shows what executed."
+        meta={<Ext href={hashscan.topic()}>HCS audit topic</Ext>}
       />
-      {loading && rows.length === 0 ? (
-        <div className="card"><LoadingState label={`reading topic ${config.hcsTopicId} from the mirror node…`} /></div>
-      ) : error && rows.length === 0 ? (
-        <div className="card"><ErrorState error={error} /></div>
+      <ReadStatus read={read} />
+      {loading && !data && !error ? (
+        <div className="card"><LoadingState label="Reading HCS decisions" /></div>
+      ) : error && !data ? (
+        <div className="card"><ErrorState error={error} retry={refresh} loading={loading} /></div>
       ) : rows.length === 0 ? (
         <div className="card"><EmptyState label="No decisions found on the HCS topic." /></div>
       ) : (
         <div className="grid gap-3.5">
-          {rows.map((r) => <ReasonCard key={r.decision.seq} row={r} />)}
+          {priority && <ReasonCard row={priority} labeler={labeler} />}
+          {corrected.map(row => <ReasonCard key={row.decision.seq} row={row} labeler={labeler} />)}
+          {recent.slice(0, 3).map(row => <ReasonCard key={row.decision.seq} row={row} labeler={labeler} />)}
+          {recent.length > 3 && <details className="audit-more"><summary>More HCS decisions ({recent.length - 3})</summary>
+            <div className="grid gap-3.5">{recent.slice(3).map(row => <ReasonCard key={row.decision.seq} row={row} labeler={labeler} />)}</div>
+          </details>}
         </div>
       )}
     </section>

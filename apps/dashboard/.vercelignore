@@ -1,0 +1,26 @@
+# Never upload secrets or local data to Vercel (gitignore syntax, relative to this deploy root).
+# Only NEXT_PUBLIC_* values belong in Vercel's own environment settings.
+
+# Environment files / secrets
+.env
+.env.*
+**/.env
+**/.env.*
+*.key
+*.pem
+*.p12
+secrets
+secrets/
+**/secrets
+
+# Local run data and keys (never generated inside the dashboard, excluded defensively)
+data/
+**/data/
+
+# Local-only docs (gitignored in the repo too)
+../docs/
+../HANDOFF.md
+../NOTES.md
+
+# Note: apps/dashboard/public/{ens-setup,erc8004}.json are PUBLIC ENS/registry data the
+# dashboard reads at runtime — intentionally NOT excluded.

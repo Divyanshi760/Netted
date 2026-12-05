@@ -1,6 +1,7 @@
 'use client';
-import type { ReactNode } from 'react';
-import { NA, shortHex } from '../lib/format';
+import { useState, type ReactNode } from 'react';
+import { isoUtc, NA, shortHex } from '../lib/format';
+import type { Async } from '../lib/usePolling';
 
 export function Eyebrow({ children }: { children: ReactNode }) {
   return <p className="eyebrow">{children}</p>;
@@ -44,18 +45,42 @@ export function StatusPill({ status }: { status?: string | null }) {
 }
 
 export function Check({ ok }: { ok: boolean | null | undefined }) {
-  if (ok === null || ok === undefined) return <span className="text-dim" title="could not read">…</span>;
+  if (ok === null || ok === undefined) return <span className="text-dim">Unavailable</span>;
   return ok
-    ? <span className="text-accent font-bold" title="verified">✓</span>
-    : <span className="text-danger font-bold" title="failed">✗</span>;
+    ? <span className="text-accent font-bold" role="img" aria-label="Verified" title="Verified">✓</span>
+    : <span className="text-danger font-bold" role="img" aria-label="Failed" title="Failed">✗</span>;
 }
 
-export function LoadingState({ label = 'reading from chain…' }: { label?: string }) {
-  return <div className="state font-mono text-[12px]">{label}</div>;
+export function LoadingState({ label = 'Reading chain data' }: { label?: string }) {
+  return <div className="state" role="status"><div className="read-skeleton" aria-hidden="true" />{label}</div>;
 }
 
-export function ErrorState({ error }: { error: string }) {
-  return <div className="state error">could not read: {error}</div>;
+export function ErrorState({ error, retry, loading }: { error: string; retry?: () => void; loading?: boolean }) {
+  const message = /429|rate limit/i.test(error) ? 'The endpoint is rate-limiting requests.' : 'This source is temporarily unavailable.';
+  return <div className="state error" role="status">
+    <span>{message}</span>
+    {retry && <button type="button" className="read-retry" disabled={loading} onClick={retry}>{loading ? 'Retrying' : 'Retry'}</button>}
+  </div>;
+}
+
+export function ReadStatus({ read }: { read: Async<unknown> }) {
+  if (read.updatedAt === null) return null;
+  return <div className="read-status">
+    <span>{read.error ? 'Showing last successful read' : 'Last successful read'} · <time dateTime={new Date(read.updatedAt).toISOString()}>{isoUtc(Math.floor(read.updatedAt / 1000))}</time></span>
+    {read.error && <button type="button" className="read-retry" disabled={read.loading} onClick={read.refresh}>{read.loading ? 'Retrying' : 'Retry'}</button>}
+  </div>;
+}
+
+export function CopyValue({ value, label }: { value: string; label: string }) {
+  const [message, setMessage] = useState('');
+  async function copy() {
+    try { await navigator.clipboard.writeText(value); setMessage('Copied'); }
+    catch { setMessage('Copy unavailable'); }
+  }
+  return <span className="copy-value">
+    <button type="button" className="read-retry" aria-label={`Copy ${label}`} onClick={copy}>Copy</button>
+    <span role="status">{message}</span>
+  </span>;
 }
 
 export function EmptyState({ label }: { label: string }) {

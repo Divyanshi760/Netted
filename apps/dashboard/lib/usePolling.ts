@@ -1,34 +1,44 @@
 'use client';
 import { useEffect, useRef, useState, useCallback } from 'react';
 
-export type Async<T> = { data: T | null; error: string | null; loading: boolean; updatedAt: number | null };
+export type Async<T> = { data: T | null; error: string | null; loading: boolean; updatedAt: number | null; refresh: () => void };
+type PollState<T> = Omit<Async<T>, 'refresh'>;
 
-/**
- * Poll an async fetcher on an interval. Read-only: a failed fetch sets `error` but keeps the last
- * good `data` so a transient RPC blip never blanks the screen. Ignores stale in-flight results.
- */
-export function usePolling<T>(fetcher: () => Promise<T>, intervalMs: number): Async<T> & { refresh: () => void } {
-  const [state, setState] = useState<Async<T>>({ data: null, error: null, loading: true, updatedAt: null });
-  const gen = useRef(0);
-  const fn = useRef(fetcher);
-  fn.current = fetcher;
-
-  const run = useCallback(async () => {
-    const my = ++gen.current;
-    setState((s) => ({ ...s, loading: true }));
-    try {
-      const data = await fn.current();
-      if (my === gen.current) setState({ data, error: null, loading: false, updatedAt: Date.now() });
-    } catch (e) {
-      if (my === gen.current) setState((s) => ({ ...s, error: (e as Error)?.message ?? 'failed', loading: false }));
-    }
-  }, []);
+/** Retain the last good read and back off on failures. Only one request per poller runs at a time. */
+export function usePolling<T>(fetcher: () => Promise<T>, intervalMs: number): Async<T> {
+  const [state, setState] = useState<PollState<T>>({ data: null, error: null, loading: true, updatedAt: null });
+  const fetchRef = useRef(fetcher);
+  const retryRef = useRef<() => void>(() => {});
+  useEffect(() => { fetchRef.current = fetcher; }, [fetcher]);
 
   useEffect(() => {
-    run();
-    const id = setInterval(run, intervalMs);
-    return () => clearInterval(id);
-  }, [run, intervalMs]);
+    let active = true;
+    let running = false;
+    let failures = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    async function run() {
+      if (!active || running) return;
+      clearTimeout(timer);
+      running = true;
+      setState(s => ({ ...s, loading: true }));
+      try {
+        const data = await fetchRef.current();
+        failures = 0;
+        if (active) setState({ data, error: null, loading: false, updatedAt: Date.now() });
+      } catch (error) {
+        failures++;
+        const message = error instanceof Error ? error.message : 'The endpoint did not respond.';
+        if (active) setState(s => ({ ...s, error: message, loading: false }));
+      } finally {
+        running = false;
+        if (active) timer = setTimeout(run, Math.min(intervalMs * 2 ** Math.min(failures, 5), Math.max(intervalMs, 120_000)));
+      }
+    }
+    retryRef.current = () => { void run(); };
+    void run();
+    return () => { active = false; clearTimeout(timer); retryRef.current = () => {}; };
+  }, [intervalMs]);
 
-  return { ...state, refresh: run };
+  const refresh = useCallback(() => retryRef.current(), []);
+  return { ...state, refresh };
 }

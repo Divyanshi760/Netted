@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildGraph } from './graph.ts';
+import { buildGraph, buildObligationGraph } from './graph.ts';
 import type { NettedEvent } from './netted.ts';
 
 const A = '0xaaaa000000000000000000000000000000000000';
@@ -55,4 +55,15 @@ test('order independence: deltas resolve to the same remaining regardless of fet
     { ...ev('IOUIssued', { id: 1n, debtor: A, creditor: B, amount: 10_000_000n }), blockNumber: 1, logIndex: 0 },
   ]);
   assert.equal(forward.edges[0].amount, reversedFetch.edges[0].amount);
+});
+
+test('authoritative remaining balances omit recovered claims and include unpaid claims', () => {
+  const graph = buildObligationGraph([
+    { debtor: A, creditor: B, remaining: 0n, claim: true },
+    { debtor: A, creditor: C, remaining: 200_000n, claim: true },
+    { debtor: B, creditor: C, remaining: 3_000_000n, claim: false },
+  ]);
+  assert.equal(graph.edges.length, 2);
+  assert.equal(graph.totalOpen, 3_200_000n);
+  assert.equal(graph.edges.find(edge => edge.source === A)?.claim, true);
 });

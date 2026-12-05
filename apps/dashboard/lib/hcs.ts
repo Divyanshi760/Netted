@@ -53,9 +53,19 @@ export interface ScenarioBody {
   policy?: string;
 }
 
+export interface CorrectionBody {
+  type: 'correction';
+  corrects: { topic: string; sequence: number };
+  correctAddress: string;
+  correctLabel?: string;
+  recordedAddress?: string;
+  recordedLabel?: string;
+}
+
 export type ParsedMessage =
   | { kind: 'decision'; seq: number; at: number; bytes: Uint8Array; body: DecisionBody }
   | { kind: 'exec'; seq: number; at: number; bytes: Uint8Array; body: ExecBody }
+  | { kind: 'correction'; seq: number; at: number; bytes: Uint8Array; body: CorrectionBody }
   | { kind: 'scenario'; seq: number; at: number; bytes: Uint8Array; body: ScenarioBody }
   | { kind: 'unknown'; seq: number; at: number; bytes: Uint8Array; body: unknown };
 
@@ -86,6 +96,13 @@ export function parseMessage(m: MirrorTopicMessage): ParsedMessage {
   const type = (body as { type?: string })?.type;
   if (type === 'decision') return { kind: 'decision', seq, at, bytes, body: body as DecisionBody };
   if (type === 'exec') return { kind: 'exec', seq, at, bytes, body: body as ExecBody };
+  if (type === 'correction') {
+    const correction = body as Partial<CorrectionBody>;
+    if (typeof correction.corrects?.sequence === 'number' && typeof correction.corrects.topic === 'string'
+      && typeof correction.correctAddress === 'string') {
+      return { kind: 'correction', seq, at, bytes, body: correction as CorrectionBody };
+    }
+  }
   if (type === 'scenario') return { kind: 'scenario', seq, at, bytes, body: body as ScenarioBody };
   return { kind: 'unknown', seq, at, bytes, body };
 }
@@ -95,6 +112,7 @@ export interface DecisionRow {
   exec?: Extract<ParsedMessage, { kind: 'exec' }>;
   /** keccak256 recomputed from the decision bytes, in-browser. */
   recomputedHash: Hex;
+  correction?: Extract<ParsedMessage, { kind: 'correction' }>;
   /** true only when an exec exists AND its reasonHash equals the recomputed hash. */
   hashMatch: boolean;
 }
@@ -105,7 +123,14 @@ export interface DecisionRow {
  */
 export function pairDecisions(parsed: ParsedMessage[]): DecisionRow[] {
   const execByDecision = new Map<string, Extract<ParsedMessage, { kind: 'exec' }>>();
-  for (const p of parsed) if (p.kind === 'exec') execByDecision.set(p.body.decisionId, p);
+  const corrections = new Map<number, Extract<ParsedMessage, { kind: 'correction' }>>();
+  for (const p of parsed) {
+    if (p.kind === 'exec') execByDecision.set(p.body.decisionId, p);
+    if (p.kind === 'correction' && p.body.corrects.topic === config.hcsTopicId && p.seq > p.body.corrects.sequence) {
+      const previous = corrections.get(p.body.corrects.sequence);
+      if (!previous || p.seq > previous.seq) corrections.set(p.body.corrects.sequence, p);
+    }
+  }
 
   const rows: DecisionRow[] = [];
   for (const p of parsed) {
@@ -113,15 +138,15 @@ export function pairDecisions(parsed: ParsedMessage[]): DecisionRow[] {
     const exec = execByDecision.get(p.body.id);
     const recomputedHash = recomputeReasonHash(p.bytes);
     const hashMatch = !!exec && exec.body.reasonHash.toLowerCase() === recomputedHash.toLowerCase();
-    rows.push({ decision: p, exec, recomputedHash, hashMatch });
+    rows.push({ decision: p, exec, recomputedHash, hashMatch, correction: corrections.get(p.seq) });
   }
   return rows.sort((a, b) => b.decision.seq - a.decision.seq);
 }
 
 /** Fetch the latest topic messages from the mirror node (newest first). CORS: Access-Control-Allow-Origin *. */
-export async function fetchTopicMessages(limit = 50): Promise<MirrorTopicMessage[]> {
+export async function fetchTopicMessages(limit = 100): Promise<MirrorTopicMessage[]> {
   const url = `${config.hederaMirrorUrl}/api/v1/topics/${config.hcsTopicId}/messages?order=desc&limit=${limit}`;
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(8_000) });
   if (!res.ok) throw new Error(`mirror node ${res.status}`);
   const data = (await res.json()) as { messages: MirrorTopicMessage[] };
   return data.messages ?? [];

@@ -3,19 +3,25 @@ import { config, etherscan } from '../lib/config';
 import { shortHex } from '../lib/format';
 import { usePolling } from '../lib/usePolling';
 import { loadEnsSetup, fetchFleetLabels, fetchAccessProof, DYNAMIC_KEYS, type AccessProof } from '../lib/ens';
-import { Eyebrow, PanelHead, Check, Ext, LoadingState, ErrorState, EmptyState } from './ui';
+import { Eyebrow, PanelHead, Check, Ext, LoadingState, ErrorState, EmptyState, ReadStatus } from './ui';
 
 async function loadProofs(): Promise<AccessProof[]> {
   const [setup, labels] = await Promise.all([loadEnsSetup(), fetchFleetLabels()]);
   const members = labels.length
     ? labels
-    : Object.values(setup.names).filter((n) => n.member).map((n) => n.role);
-  return Promise.all(
+    : [];
+  const reads = await Promise.all(
     members.map((label) => {
       const entry = setup.names[`${label}.${config.ensParent}`];
-      return fetchAccessProof(label, entry!.resolver);
+      return entry?.resolver ? fetchAccessProof(label, entry.resolver) : null;
     }),
   );
+  const verified = reads.filter(read => read !== null);
+  if (verified.length && verified.every(read => read.ownerHasAdmin === null && read.noBlanketWrite === null
+    && read.descriptionReverts === null && read.grantedKeys.every(key => key.canSet === null))) {
+    throw new Error('The Sepolia RPC did not return any permission checks.');
+  }
+  return verified;
 }
 
 function allKeysOk(p: AccessProof): boolean | null {
@@ -25,7 +31,8 @@ function allKeysOk(p: AccessProof): boolean | null {
 
 export function AccessControlPanel() {
   // Structural, not fast-moving: poll slowly (30s) to spare the public RPC.
-  const { data, loading, error } = usePolling<AccessProof[]>(loadProofs, 30_000);
+  const read = usePolling<AccessProof[]>(loadProofs, 30_000);
+  const { data, loading, error, refresh } = read;
   const proofs = data ?? [];
 
   return (
@@ -36,6 +43,7 @@ export function AccessControlPanel() {
         desc="The Netted agent can update five records on each member’s resolver. The owner retains administrator rights. Read-only calls to Sepolia verify the permissions below."
       />
 
+      <ReadStatus read={read} />
       <div className="card p-4 mb-3">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[12.5px]">
           <div>
@@ -62,21 +70,21 @@ export function AccessControlPanel() {
       </div>
 
       <div className="card">
-        {loading && proofs.length === 0 ? (
+        {loading && !data && !error ? (
           <LoadingState label="running role proofs on Sepolia…" />
-        ) : error && proofs.length === 0 ? (
-          <ErrorState error={error} />
+        ) : error && !data ? (
+          <ErrorState error={error} retry={refresh} loading={loading} />
         ) : proofs.length === 0 ? (
           <EmptyState label="No member resolvers found." />
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="ENS permission checks">
             <table className="grid">
               <thead>
                 <tr>
                   <th>Member resolver</th>
-                  <th className="text-center">Can write 5 keys</th>
-                  <th className="text-center">description reverts</th>
-                  <th className="text-center">No blanket role</th>
+                  <th className="text-center">Scoped writes allowed</th>
+                  <th className="text-center">Description write rejected</th>
+                  <th className="text-center">No blanket write access</th>
                   <th className="text-center">Owner holds admin</th>
                   <th>Resolver</th>
                 </tr>
@@ -101,7 +109,7 @@ export function AccessControlPanel() {
         )}
       </div>
       <p className="mt-2.5 text-dim text-[11.5px]">
-        “Can write” simulates <span className="font-mono">setText(name, key, …)</span> from the agent and succeeds; “description reverts” simulates the same for a non-granted key and fails;
+        “Can write” simulates <span className="font-mono">setText(name, key, …)</span> from the agent and succeeds; “Description write rejected” simulates the same for a non-granted key and fails;
         “no blanket role” is <span className="font-mono">hasRootRoles(SET_TEXT, agent) == false</span>; “owner holds admin” is the owner holding the <span className="font-mono">SET_TEXT</span> admin role. No transaction is sent.
       </p>
     </section>

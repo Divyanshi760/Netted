@@ -6,7 +6,8 @@
  *
  * Addresses, role bits, keys and ABIs all come from @netted/shared/ens — never duplicated here.
  */
-import { type Address, type Hex, recoverTypedDataAddress } from 'viem';
+import { BaseError, ContractFunctionRevertedError, type Address, type Hex, recoverTypedDataAddress } from 'viem';
+import { nettedAbi } from '@netted/shared/abis/Netted';
 import { namehash } from 'viem/ens';
 import {
   ENS_SEPOLIA, ENS_CHAIN_ID, RESOLVER_ABI, RESOLVER_ROLE, ENS_KEYS, AGENT_DYNAMIC_KEYS, COIN_TYPE,
@@ -15,7 +16,7 @@ import {
 import {
   accountsListKey, accountProofKey, decodeAccountsList, decodeAccountProof, consentTypedData,
 } from '@netted/shared/ensip28';
-import { sepoliaClient } from './viem';
+import { hederaClient, sepoliaClient } from './viem';
 import { config } from './config';
 
 const UR = ENS_SEPOLIA.universalResolver as Address;
@@ -23,9 +24,9 @@ const agent = config.nettedAgentAddress as Address;
 const owner = config.ensOwnerAddress as Address;
 
 const text = (name: string, key: string) =>
-  sepoliaClient.getEnsText({ name, key, universalResolverAddress: UR }).catch(() => null);
+  sepoliaClient.getEnsText({ name, key, universalResolverAddress: UR });
 const addr = (name: string, coinType: bigint) =>
-  sepoliaClient.getEnsAddress({ name, coinType, universalResolverAddress: UR }).catch(() => null);
+  sepoliaClient.getEnsAddress({ name, coinType, universalResolverAddress: UR });
 
 export interface EnsSetup {
   parent: string;
@@ -33,7 +34,7 @@ export interface EnsSetup {
 }
 
 export async function loadEnsSetup(): Promise<EnsSetup> {
-  const res = await fetch('/ens-setup.json');
+  const res = await fetch('/ens-setup.json', { signal: AbortSignal.timeout(8_000) });
   if (!res.ok) throw new Error('ens-setup.json missing');
   return (await res.json()) as EnsSetup;
 }
@@ -41,7 +42,8 @@ export async function loadEnsSetup(): Promise<EnsSetup> {
 export interface MemberRecords {
   label: string;
   name: string;
-  resolver: Address;
+  resolver?: Address;
+  failedReads?: number;
   role: string | null;
   status: string | null;
   creditLimit: string | null; // decimal LUSD string, as stored
@@ -59,22 +61,23 @@ export async function fetchFleetLabels(): Promise<string[]> {
 }
 
 /** Read every live record the dashboard shows for one member. */
-export async function fetchMemberRecords(label: string, resolver: Address): Promise<MemberRecords> {
+export async function fetchMemberRecords(label: string, resolver?: Address): Promise<MemberRecords> {
   const name = `${label}.${config.ensParent}`;
+  const reads = await Promise.allSettled([
+    text(name, ENS_KEYS.role),
+    text(name, ENS_KEYS.status),
+    text(name, ENS_KEYS.creditLimit),
+    text(name, ENS_KEYS.outstanding),
+    text(name, ENS_KEYS.deposit),
+    text(name, ENS_KEYS.updatedAt),
+    addr(name, BigInt(COIN_TYPE.hederaEvm)),
+    text(name, ENS_KEYS.hederaAccount),
+  ]);
   const [role, status, creditLimit, outstanding, deposit, updatedAt, hederaEvm, hederaAccount] =
-    await Promise.all([
-      text(name, ENS_KEYS.role),
-      text(name, ENS_KEYS.status),
-      text(name, ENS_KEYS.creditLimit),
-      text(name, ENS_KEYS.outstanding),
-      text(name, ENS_KEYS.deposit),
-      text(name, ENS_KEYS.updatedAt),
-      addr(name, BigInt(COIN_TYPE.hederaEvm)),
-      text(name, ENS_KEYS.hederaAccount),
-    ]);
+    reads.map(read => read.status === 'fulfilled' ? read.value : null);
   return {
-    label, name, resolver, role, status, creditLimit, outstanding, deposit, updatedAt,
-    hederaEvm: hederaEvm ?? null, hederaAccount,
+    label, name, resolver, role, status, creditLimit, outstanding, deposit, updatedAt, hederaEvm, hederaAccount,
+    failedReads: reads.filter(read => read.status === 'rejected').length,
   };
 }
 
@@ -100,12 +103,8 @@ async function canSet(resolver: Address, fullName: string, key: string, account:
     });
     return true;
   } catch (e) {
-    // A revert means "cannot set" (expected for description). A network error -> unknown (null).
-    const msg = (e as Error)?.message ?? '';
-    if (/revert|EAC|Unauthorized|AccessControl|not authori/i.test(msg)) return false;
-    // viem throws ContractFunctionExecutionError on a plain revert too:
-    if ((e as { name?: string })?.name?.includes('ContractFunction')) return false;
-    return null;
+    // Transport failures must remain unknown, even if viem wraps them as contract execution errors.
+    return e instanceof BaseError && e.walk(cause => cause instanceof ContractFunctionRevertedError) ? false : null;
   }
 }
 
@@ -160,7 +159,7 @@ export interface AgentRegistration {
 
 /** Load the registration manifest written by scripts/ensip25-register.ts (served from /public). */
 export async function loadErc8004(): Promise<Erc8004File | null> {
-  const res = await fetch('/erc8004.json');
+  const res = await fetch('/erc8004.json', { signal: AbortSignal.timeout(8_000) });
   if (!res.ok) return null;
   return (await res.json()) as Erc8004File;
 }
@@ -199,7 +198,7 @@ export interface LineageEntry {
   prunedStatus: string | null;    // should read 'pruned'
   replacement: string | null;     // the spawned name (netted.replaces -> pruned)
   replacementStatus: string | null;
-  replacementJoined: boolean;     // active/at_risk on-chain, vs spawned-but-not-joined
+  replacementJoined: boolean | null;     // active/at_risk on-chain, vs spawned-but-not-joined
   replacementHederaEvm: string | null;
 }
 
@@ -224,7 +223,11 @@ export async function fetchLineage(): Promise<LineageEntry[]> {
         addr(name, BigInt(COIN_TYPE.hederaEvm)),
       ]);
     }
-    const replacementJoined = replacementStatus === 'active' || replacementStatus === 'at_risk';
+    const member = replacementHederaEvm ? await hederaClient.readContract({
+      address: config.nettedContractEvm as Address, abi: nettedAbi,
+      functionName: 'getMember', args: [replacementHederaEvm as Address],
+    }).catch(() => null) : null;
+    const replacementJoined = member ? member.joinedAt !== 0n : null;
     return { pruned: label, prunedStatus, replacement: repl, replacementStatus, replacementJoined, replacementHederaEvm };
   }));
 }
@@ -253,7 +256,7 @@ export async function fetchLinkedAccounts(): Promise<LinkedAccount[]> {
     const name = `${label}.${config.ensParent}`;
     const node = namehash(name);
     for (const chainId of ENSIP28_CHAINS) {
-      const listRaw = await getEnsData(sepoliaClient, name, accountsListKey(chainId)).catch(() => '0x' as Hex);
+      const listRaw = await getEnsData(sepoliaClient, name, accountsListKey(chainId));
       const accounts = decodeAccountsList(listRaw);
       for (const account of accounts) {
         let expiresAt = 0, signatureValid: boolean | null = null;

@@ -55,17 +55,20 @@ export function buildGraph(events: NettedEvent[]): GraphModel {
     }
   }
 
+  return buildObligationGraph([...ious.values()].map(iou => ({ ...iou, claim: defaulted.has(iou.debtor) })));
+}
+
+export function buildObligationGraph(ious: readonly { debtor: string; creditor: string; remaining: bigint; claim: boolean }[]): GraphModel {
   const edgeMap = new Map<string, GraphEdge>();
   const nodes = new Set<string>();
   let totalOpen = 0n;
 
-  for (const { debtor, creditor, remaining } of ious.values()) {
+  for (const { debtor, creditor, remaining, claim } of ious) {
     if (remaining <= 0n || !debtor || !creditor) continue;
     nodes.add(debtor);
     nodes.add(creditor);
     totalOpen += remaining;
     const key = `${debtor}->${creditor}`;
-    const claim = defaulted.has(debtor);
     const existing = edgeMap.get(key);
     if (existing) {
       existing.amount += remaining;

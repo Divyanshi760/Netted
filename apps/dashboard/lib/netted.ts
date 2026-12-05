@@ -134,7 +134,7 @@ export function summarize(ev: NettedEvent, label: Labeler = plainLabeler): {
 /** Fetch recent contract logs from the mirror node (newest first). CORS: * (verified). */
 export async function fetchContractLogs(limit = 60): Promise<MirrorLog[]> {
   const url = `${config.hederaMirrorUrl}/api/v1/contracts/${config.nettedContractEvm}/results/logs?order=desc&limit=${limit}`;
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(8_000) });
   if (!res.ok) throw new Error(`mirror node ${res.status}`);
   const data = (await res.json()) as { logs: MirrorLog[] };
   return data.logs ?? [];
@@ -149,11 +149,12 @@ export async function fetchContractLogsPaged(maxPages = 6, perPage = 100): Promi
     `/api/v1/contracts/${config.nettedContractEvm}/results/logs?order=desc&limit=${perPage}`;
   const out: MirrorLog[] = [];
   for (let i = 0; i < maxPages && path; i++) {
-    const res = await fetch(`${config.hederaMirrorUrl}${path}`);
-    if (!res.ok) break;
+    const res = await fetch(`${config.hederaMirrorUrl}${path}`, { signal: AbortSignal.timeout(8_000) });
+    if (!res.ok) throw new Error(`Hedera Mirror Node returned HTTP ${res.status}.`);
     const data = (await res.json()) as { logs: MirrorLog[]; links?: { next?: string | null } };
     out.push(...(data.logs ?? []));
     path = data.links?.next ?? null;
   }
-  return out;
+  if (path) throw new Error('Hedera history exceeded the dashboard read limit.');
+  return [...new Map(out.map(log => [`${log.transaction_hash}:${log.index}`, log])).values()];
 }
