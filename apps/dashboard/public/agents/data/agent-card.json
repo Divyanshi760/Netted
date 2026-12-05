@@ -1,10 +1,10 @@
 {
   "name": "data.netted.eth",
-  "description": "x402-paid pool data and demand forecasts for the Netted economy.",
+  "description": "x402-paid pool price data for the Netted economy.",
   "version": "1.0.0",
   "supportedInterfaces": [
     {
-      "url": "https://seventh-growl-swept.ngrok-free.dev/data/a2a",
+      "url": "https://netted-edge.onrender.com/data/a2a",
       "protocolBinding": "JSONRPC",
       "protocolVersion": "1.0"
     }
@@ -27,14 +27,6 @@
       "description": "Pool price and volatility.",
       "tags": [
         "price"
-      ]
-    },
-    {
-      "id": "forecast",
-      "name": "Demand forecast",
-      "description": "Expected outside revenue.",
-      "tags": [
-        "forecast"
       ]
     }
   ]

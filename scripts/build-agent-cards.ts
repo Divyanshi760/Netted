@@ -31,11 +31,12 @@ const cards = {
   }),
   data: buildAgentCard({
     name: `data.${PARENT}`,
-    description: 'x402-paid pool data and demand forecasts for the Netted economy.',
+    description: 'x402-paid pool price data for the Netted economy.',
     endpoint: `${EDGE}/data/a2a`,
+    // Only lcol-price is publicly reachable on the edge host. The forecast product needs the
+    // orchestrator (not deployed here), so it is not advertised.
     skills: [
       { id: 'lcol-price', name: 'LCOL price', description: 'Pool price and volatility.', tags: ['price'] },
-      { id: 'forecast', name: 'Demand forecast', description: 'Expected outside revenue.', tags: ['forecast'] },
     ],
   }),
 };

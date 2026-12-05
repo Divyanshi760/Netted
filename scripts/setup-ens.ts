@@ -326,11 +326,10 @@ function buildUrlTargets(): UrlTarget[] {
     const records: [string, string][] = [...common(), [a2a, cardUrl('data')]];
     if (!phase1) {
       const x402 = `${EDGE}/data/v1`;
-      // decision 4: keep lcol-price and the per-label forecast; drop the no-label /forecast
-      // ("forecast-bulk") until its route is tunnel-tested in phase 2.
+      // Only lcol-price is publicly reachable on the edge host (the forecast product needs the
+      // orchestrator, which is not deployed there). So the edge advertises lcol-price only.
       const sells: AgentSell[] = [
         { service: 'lcol-price', price: String(dataPrice.spot), url: `${x402}/lcol/price` },
-        { service: 'forecast', price: String(dataPrice.forecast), url: `${x402}/forecast/{label}` },
       ];
       const context = buildAgentContext({
         name, role: 'data', sells, pay: { assets: [settlement], schemes: ['exact'] },
