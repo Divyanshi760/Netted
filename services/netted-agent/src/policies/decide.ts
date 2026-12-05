@@ -3,7 +3,7 @@ import { runStress } from '@netted/graph';
 import type { Snapshot } from '../state/snapshot.js';
 import { planAiTick } from './ai.js';
 import { planFixedTick } from './fixed.js';
-import type { Decision, PolicyMemory } from './candidates.js';
+import type { Candidate, Decision, PolicyMemory } from './candidates.js';
 import { boundedCreditRaise, filterCandidates } from './guardrails.js';
 import { BPS } from '../config.js';
 import { createLlm } from '../llm/client.js';
@@ -23,6 +23,10 @@ export function createTick(config: Config, deps: {
   data?: ReturnType<typeof createDataClient>;
   execution?: ExecutionAdapter;
   publish: (event: string, value: object) => void;
+  modelProof?: {
+    subject: Address;
+    observe: (comparison: { candidates: Candidate[]; selected: Candidate; reason: string; llm: string; model?: string }) => void;
+  };
 }) {
   const llm = createLlm({ provider: config.LLM_PROVIDER, model: config.LLM_MODEL, key: config.LLM_API_KEY });
   const history: object[] = [];
@@ -86,17 +90,24 @@ export function createTick(config: Config, deps: {
       });
       let bridgeIssued = false;
       for (const rawPlan of plans) {
+        const proof = deps.modelProof;
+        if (proof && (rawPlan.kind !== 'liquidation' || rawPlan.subject.toLowerCase() !== proof.subject.toLowerCase())) continue;
         if (rawPlan.kind === 'bridge_loan' && bridgeIssued) continue;
         if (bridgeIssued && rawPlan.kind === 'credit_limit') continue; // reassess the changed payment graph on the next tick
         // Final on-chain-cap gate (03 §10): drop any candidate the contract would reject before it is chosen or sent.
         const plan = filterCandidates(rawPlan, snapshot);
         if (!plan.candidates.length) continue;
-        let selected = plan.candidates[0];
+        const deterministic = plan.candidates[0];
+        const baseline = deterministic.action;
+        const eligibleForProof = baseline?.kind === 'liquidation'
+          && plan.candidates.some(({ action }) => action?.kind === 'liquidation' && action.lcolIn !== baseline.lcolIn);
+        let selected = deterministic;
         let reason = selected.reason;
         let llmState = 'none';
         let model: string | undefined;
         const mode = config.LLM_MODE;
-        if (!reset && tickPolicy === 'ai' && !isPaused() && (mode === 'always' || (mode === 'close' && plan.close))) {
+        if (!reset && tickPolicy === 'ai' && !isPaused() && (!proof || eligibleForProof)
+          && (mode === 'always' || (mode === 'close' && plan.close))) {
           try {
             const choice = await llm({ decision: plan.kind, member: plan.subject, features: plan.inputs,
               market: { spot: snapshot.spot, vol5m: snapshot.vol5m }, candidates: plan.candidates });
@@ -108,27 +119,39 @@ export function createTick(config: Config, deps: {
             llmState = 'ok';
           } catch { llmState = 'fallback'; }
         }
+        if (proof) {
+          proof.observe({ candidates: plan.candidates, selected, reason, llm: llmState, model });
+          if (!eligibleForProof || llmState !== 'ok' || selected.action?.kind !== 'liquidation'
+            || selected.action.lcolIn === baseline.lcolIn) continue;
+        }
         if (!selected.action && plan.kind !== 'liquidation') continue;
         const { id, decision, reasonHash } = buildDecision({
           plan, selected, ts: snapshot.nowSec, policy: tickPolicy, reason, llm: llmState, model,
+          ...(proof ? { deterministic } : {}),
         });
         const record: Record<string, unknown> = { ...decision, reasonHash };
         remember(record);
         deps.publish('decision.made', { ...decision, reasonHash });
-        if (!deps.audit) continue;
-        let confirmed: Promise<unknown>;
+        // Paused (or no audit configured) => log NOTHING to HCS and execute nothing: a paused demo
+        // run must leave no noise on the immutable audit trail. The publish/remember above is
+        // in-memory only (SSE + /decisions), not the audit log.
+        if (!deps.audit || isPaused()) continue;
+        let confirmed: Promise<boolean>;
         try {
           const receipt = await deps.audit.submit(decision);
           confirmed = receipt().then(result => {
             record.hcs = result;
             deps.publish('hcs.logged', { ...result, decisionId: id });
+            return true;
           }).catch(() => {
             console.error('HCS decision receipt unavailable', id);
+            return false;
           });
         } catch {
           console.error('HCS decision submission failed', id);
           continue;
         }
+        if (proof && !await confirmed) continue;
         let status = 'skipped';
         let tx: string | undefined;
         let error: string | undefined;

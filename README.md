@@ -57,6 +57,16 @@ The S2 fixture chooses `sage` when `writer` has 4 LUSD free. The 12 LUSD quote n
 
 On testnet, topic `0.0.11727266` has the Netted agent's public key as its submit key. `node --import tsx scripts/create-topic.ts` provisions the topic if needed and posts a test message. The first message was read back successfully from the Mirror Node. [Audit topic](https://hashscan.io/testnet/topic/0.0.11727266) · [Test message](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11727266/messages/1)
 
+### How the Netted agent decides
+
+The officer uses the current IOU ledger, cash balances, collateral, and pool reserves to plan actions. It stress-tests payment deadlines, computes candidate amounts and slippage limits, and filters candidates against contract caps. An eligible liquidation can offer the nominal claim-covering sale, a smaller sale that preserves more collateral, and a sale sized to cover the claim even at the permitted slippage.
+
+With `LLM_MODE=off`, the officer takes the first remaining candidate. With `always`, the officer offers the eligible alternatives to the model. With `close`, it consults the model only when the planner marks a close call. The model returns a candidate ID and a rationale, and the officer checks the ID against the offered list. An invalid response, timeout, or provider error falls back to the first candidate. The officer submits a decision to HCS and links the execution to its hash. The contract enforces its own limits.
+
+The simulation experiments compare the risk-aware planner with fixed rules and run with the LLM disabled. The supervised liquidation compares Gemini and that same risk-aware planner on one testnet snapshot. It submits a swap only when Gemini picks a different executable size and the decision has reached HCS consensus. A single swap demonstrates model influence. Measuring outcome improvements would require repeated model-on and model-off scenarios. [Supervised proof commands](scripts/README.md#model-influence-on-a-testnet-liquidation)
+
+On December 5, 2026, the deterministic planner would sell **0.59076842 LCOL** with a **0.485 LUSD** minimum against a **0.5 LUSD** claim. Gemini selected **0.60904407 LCOL** with a **0.5 LUSD** minimum. The testnet swap sold the selected amount for **0.515463 LUSD**. The mirrored HCS decision bytes hash to the same value in the execution record and the contract's `SwapExecuted` event. [Decision](https://hashscan.io/testnet/topic/0.0.11727266/message/81) · [Execution](https://hashscan.io/testnet/topic/0.0.11727266/message/82) · [Swap](https://hashscan.io/testnet/transaction/0xc55b39a2e412dedf266bb09990811e6f85dccea996d0a888f788535730cd0213)
+
 ## Hedera HTS calls
 
 In the agent and deployment scripts, pass an explicit gas limit for first-touch

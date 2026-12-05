@@ -36,14 +36,16 @@ export function prepareDecision<T extends { alternatives?: unknown; inputs: obje
   return { decision: JSON.parse(body) as object, reasonHash: keccak256(stringToHex(body)) };
 }
 
-export function buildDecision({ plan, selected, ts, policy, reason, llm, model }: {
+export function buildDecision({ plan, selected, ts, policy, reason, llm, model, deterministic }: {
   plan: Decision; selected: Candidate; ts: number; policy: 'ai' | 'fixed'; reason: string; llm: string; model?: string;
+  deterministic?: Candidate;
 }) {
   const id = randomUUID();
   return { id, ...prepareDecision({
     v: 1, type: 'decision', id, ts, kind: plan.kind, policy, subject: plan.subject,
     inputs: plan.inputs, chosen: selected.action ?? { id: selected.id },
     alternatives: plan.candidates.filter(candidate => candidate !== selected).map(candidate => candidate.id),
+    ...(deterministic && { comparison: { deterministic: deterministic.id, selected: selected.id } }),
     reason, llm, ...(model && { model }),
   }) };
 }

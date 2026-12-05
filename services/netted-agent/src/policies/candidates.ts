@@ -1,9 +1,10 @@
 import type { Address } from '@netted/shared';
-import { LUSD } from '../config.js';
+import { BPS, LUSD } from '../config.js';
 import type { Action } from '../exec/adapter.js';
 import { quoteOut, withinLiquidationImpact } from '../features/market.js';
 import type { Snapshot } from '../state/snapshot.js';
 import { canLiquidate, liquidationCap, minimumSwapOut } from './guardrails.js';
+import { formatUnits } from 'viem';
 
 export type Candidate = { id: string; action?: Action; reason: string };
 export type Decision = { kind: string; subject: Address; inputs: object; candidates: Candidate[]; close?: boolean };
@@ -63,13 +64,30 @@ export function defaultCandidates(s: DefaultSnapshot, policy: 'ai' | 'fixed',
           if (chunk > 0n && quoteOut(chunk, lcol, lusd) > 0n) {
             const sell = (size: bigint): Candidate => {
               const output = quoteOut(size, lcol, lusd);
+              const minOut = minimumSwapOut(output, params);
+              const postTradeDenominator = lusd * (lcol + size);
+              const spotDrop = (postTradeDenominator - (lusd - output) * lcol) * BPS;
+              const spotDropBps = (spotDrop + postTradeDenominator - 1n) / postTradeDenominator;
               return { id: `sell_${size}`, action: { kind: 'liquidation', member, lcolIn: size,
-                minOut: minimumSwapOut(output, params), deadline: nowSec + 60 },
-                reason: `Sell ${size} LCOL base units for an estimated ${output} LUSD base units.` };
+                minOut, deadline: nowSec + 60 },
+                reason: `Sell ${formatUnits(size, 8)} LCOL. Estimate ${formatUnits(output, 6)} LUSD, minimum ${formatUnits(minOut, 6)} LUSD, unpaid claim ${formatUnits(needed, 6)} LUSD. Estimated pool spot drop up to ${spotDropBps} bps.` };
             };
             inputs = { ...inputs, cap, chunk, quoteOut: quoteOut(chunk, lcol, lusd) };
             candidates = [sell(chunk)];
             if (policy === 'ai' && chunk > 1n && quoteOut(chunk / 2n, lcol, lusd) > 0n) candidates.push(sell(chunk / 2n));
+            // Offer the smallest sale whose slippage floor still covers the entire claim.
+            // This trades a little more collateral and price impact for recovery in one swap.
+            const coversAtFloor = (size: bigint) => minimumSwapOut(quoteOut(size, lcol, lusd), params) >= needed;
+            if (policy === 'ai' && !coversAtFloor(chunk) && coversAtFloor(cap)) {
+              let low = chunk + 1n;
+              let high = cap;
+              while (low < high) {
+                const size = (low + high) / 2n;
+                if (coversAtFloor(size)) high = size;
+                else low = size + 1n;
+              }
+              if (withinLiquidationImpact(low, lcol, lusd)) candidates.push(sell(low));
+            }
             const lastSpot = memory?.lastSaleSpot.get(member);
             if (policy === 'ai' && memory && lastSpot && s.spot * 100n < lastSpot * 98n && s.vol5m > memory.medianVol
               && (memory.waits.get(member) ?? 0) < 3) {
@@ -106,8 +124,8 @@ export function creditCandidates(member: Address, options: {
   const { limit, target, ltv, uncovered, close } = options;
   const change: Candidate = {
     id: 'change', action: { kind: 'credit_limit', member, limit },
-    reason: uncovered ? 'Projected payments have an uncovered shortfall.'
-      : `Projected target is ${Number(target) / Number(LUSD)} LUSD with LTV ${(ltv * 100).toFixed(1)}%.`,
+    reason: uncovered ? `Set limit to ${formatUnits(limit, 6)} LUSD because projected payments have an uncovered shortfall.`
+      : `Set limit to ${formatUnits(limit, 6)} LUSD. Projected target is ${formatUnits(target, 6)} LUSD with LTV ${(ltv * 100).toFixed(1)}%.`,
   };
   return close ? [change, { id: 'keep', reason: 'The target is close to the hysteresis threshold.' }] : [change];
 }

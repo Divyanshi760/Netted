@@ -19,7 +19,9 @@ const IOU_AMOUNT = 500_000n;         // 0.5 LUSD
 const CHUNK = 1n * 10n ** 8n;        // sell 1 LCOL
 const DUE_SECONDS = 15;
 const OFFICER_HBAR_CAP = 20;         // hard cap on officer gas spend
-const CREDITOR = process.argv[2] ?? 'member-b';
+const prepareModelProof = process.argv.includes('--prepare-model-proof');
+const recoverIndex = process.argv.indexOf('--recover-model-proof');
+const CREDITOR = process.argv.slice(2).find(arg => !arg.startsWith('--')) ?? 'member-b';
 const MIRROR = 'https://testnet.mirrornode.hedera.com';
 
 const { env, read, publicClient, wallet, contract, asset, agents, issue } = makeTestnet();
@@ -72,6 +74,28 @@ async function officerAction(kind: Action['kind'], subject: Hex, action: Action,
 }
 
 async function main() {
+  if (recoverIndex !== -1) {
+    const label = process.argv[recoverIndex + 1];
+    const fixture = agents[label] as (Member & { role?: string }) | undefined;
+    assert.ok(!prepareModelProof && label?.startsWith('live-default-') && fixture?.role === 'live-default-test',
+      'Specify one dedicated live-default fixture for recovery');
+    const args = [fixture.evm] as const;
+    const [member, claims, pot] = await Promise.all([
+      publicClient.readContract({ ...read, functionName: 'getMember', args }),
+      publicClient.readContract({ ...read, functionName: 'totalClaims', args }),
+      publicClient.readContract({ ...read, functionName: 'recoveryPot', args }),
+    ]);
+    assert.equal(member.status, 3, 'Fixture is not in default');
+    assert.ok(claims > 0n && pot >= claims, 'Fixture creditors are not yet fully covered');
+    officerStart = await hbar(env.NETTED_AGENT_ACCOUNT_ID!);
+    const result = await officerAction('recovery', fixture.evm, { kind: 'recovery', member: fixture.evm },
+      { claims, pot }, 'Distribute recovery after the test liquidation funded all creditor claims.');
+    const [event] = parseEventLogs({ abi: nettedAbi, eventName: 'RecoveryDistributed', logs: result.receipt.logs });
+    assert.ok(event && event.args.toCreditors === claims && event.args.shortfall === 0n, 'Fixture recovery did not cover creditors');
+    console.log(`Fixture recovered: paid ${event.args.toCreditors} LUSD base units with zero shortfall`);
+    sdk.close();
+    return;
+  }
   console.log('officer', officerAddr, 'creditor', CREDITOR);
   const creditor = agents[CREDITOR];
   assert.ok(creditor?.privateKey, `creditor ${CREDITOR} missing in agents.json`);
@@ -128,6 +152,11 @@ async function main() {
     { iouId: iouId.toString(), dueAt: iou.dueAt.toString(), grace: grace.toString() }, `IOU ${iouId} unpaid past grace.`);
   const [ddEvent] = parseEventLogs({ abi: nettedAbi, eventName: 'DefaultDeclared', logs: dd.receipt.logs });
   console.log(`   DefaultDeclared seized ${(ddEvent.args as { seized: bigint }).seized}`);
+  if (prepareModelProof) {
+    console.log(`Model proof fixture ready: ${label}`);
+    sdk.close();
+    return;
+  }
 
   // 6. liquidationSwap: one small chunk, slippage at the 3% guard floor (event carries reasonHash).
   const q = await quoteOut(CHUNK);
@@ -170,4 +199,8 @@ async function main() {
   sdk.close();
 }
 
-main().catch((error) => { console.error('\nSTOPPED on error:', error instanceof Error ? error.message : error); sdk.close(); process.exit(1); });
+main().then(() => process.exit(0)).catch((error) => {
+  console.error('\nSTOPPED on error:', error instanceof Error ? error.message : error);
+  sdk.close();
+  process.exit(1);
+});
