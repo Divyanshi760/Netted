@@ -14,6 +14,10 @@ export {
 } from './ens.js';
 export { IDENTITY_REGISTRY_ABI } from './erc8004.js';
 export {
+  buildAgentContext, buildAgentCard, utf8Bytes, AGENT_CONTEXT_MAX_BYTES,
+  type AgentSell, type AgentContextInput, type AgentCardSkill, type AgentCardInput,
+} from './agent-records.js';
+export {
   CONSENT_EIP712_NAME, CONSENT_EIP712_VERSION, CONSENT_TYPEHASH, CONSENT_TYPES,
   consentDomain, consentTypedData, hashConsent,
   accountsListKey, accountProofKey,

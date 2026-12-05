@@ -154,9 +154,13 @@ export const ENS_KEYS = {
   outstanding: 'netted.outstanding',
   deposit: 'netted.deposit',
   updatedAt: 'netted.updatedAt',
-  // TODO (07 §6, Tier 2): add the ENSIP-25/26 identity keys —
-  // agent-endpoint[web/a2a], agent-context, agent-registrations — when the Tier 2
-  // identity work starts. Feature-flagged off for now; Tier 1 needs none of them.
+  // ENSIP-26 agent records (Tier 2). The two endpoints are plain URLs; agentContext is a
+  // JSON blob kept under 1 KB (see agent-records.ts). The standard `url` text key is written
+  // directly by setup-ens.ts --urls. agent-registration[...] (ENSIP-25) is built by
+  // agentRegistrationKey() below, not listed here because it is keyed per registry/agentId.
+  agentEndpointWeb: 'agent-endpoint[web]',
+  agentEndpointA2a: 'agent-endpoint[a2a]',
+  agentContext: 'agent-context',
 } as const;
 
 /** The exactly 5 keys the Netted agent may write on a member's resolver (spec 07 section 6.3). */
