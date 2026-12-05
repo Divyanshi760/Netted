@@ -20,10 +20,18 @@ import {
 import { nettedAbi } from '../packages/shared/abis/Netted.ts';
 import { readRootEnv } from './env.js';
 import { customerAndData, members as MEMBERS } from '../packages/shared/src/fleet-catalog.ts';
+import { buildAgentContext, type AgentSell } from '../packages/shared/src/agent-records.ts';
+import { services as catalogServices, units } from '../services/agents/src/economy/catalog.ts';
+import { price as dataPrice } from '../services/data-agent/src/pricing.ts';
 
 const ZERO = '0x0000000000000000000000000000000000000000' as Address;
 const PARENT_EXPIRY = BigInt('0x6cf2ed40'); // netted.eth expiry (from its registration log)
 const dryRun = process.argv.includes('--dry-run');
+const urls = process.argv.includes('--urls'); // ENSIP-26 URL/agent records only (spec 07 section 10)
+// Phase 1 writes only records that do NOT embed the tunnel host (PUBLIC_EDGE_URL): url,
+// agent-endpoint[web], agent-endpoint[a2a] (Vercel card URLs) and the non-data agent-context.
+// netted.x402Endpoint and the data agent-context are phase 2, once the stable (Render) URL exists.
+const phase1 = process.argv.includes('--phase1');
 const STATUS = ['none', 'active', 'at_risk', 'in_default', 'pruned'];
 const lusd = (v: bigint) => formatUnits(v, 6); // LUSD decimal format (relay-owned records)
 const lcol = (v: bigint) => formatUnits(v, 8); // LCOL decimal format
@@ -56,6 +64,12 @@ const setText = (args: [Hex, string, string]) => encodeFunctionData({ abi: RESOL
 const setAddress = (args: [Hex, bigint, Address]) => encodeFunctionData({ abi: RESOLVER_ABI, functionName: 'setAddress', args });
 const settlement = `eip155:296/erc20:${lusdEvm}`;
 const contractRec = `eip155:296:${netted}`;
+
+// Public URLs for the --urls records. From env, never hard-coded (rule). DASH is the stable
+// Vercel dashboard; EDGE is the public tunnel the edge-proxy fronts (ngrok dev host).
+const DASH = (env.DASHBOARD_URL ?? '').replace(/\/$/, '');
+const EDGE = (env.PUBLIC_EDGE_URL ?? '').replace(/\/$/, '');
+const cardUrl = (label: string) => `${DASH}/agents/${label}/agent-card.json`;
 
 async function wait(hash: Hex, label: string) {
   const r = await sep.waitForTransactionReceipt({ hash });
@@ -130,6 +144,7 @@ async function ensureSetterGrants(resolver: Address, fullName: string, keys: rea
 }
 
 async function main() {
+  if (urls) return runUrls();
   console.log(`=== setup-ens.ts ${dryRun ? '(DRY RUN)' : ''} — parent ${PARENT} ===`);
   console.log(`owner ${owner.address}  agent ${agentAddr}`);
   const startBal = await ownerBalance();
@@ -277,6 +292,164 @@ async function main() {
   for (const [name, info] of Object.entries(setupRecord.names as Record<string, { resolver: string }>)) {
     console.log(`  https://sepolia.app.ens.domains/${name}  resolver ${info.resolver}`);
   }
+}
+
+type UrlTarget = { name: string; records: [string, string][] };
+
+function memberSells(label: string): AgentSell[] {
+  const offers = (catalogServices as Record<string, Record<string, readonly [number, readonly string[]]>>)[label];
+  if (!offers) return [];
+  return Object.entries(offers).map(([service, [price]]) => ({ service, price: String(units(price)) }));
+}
+
+/** Decisions 1–6: which names get url / agent-endpoint[web] / agent-endpoint[a2a] / x402 / agent-context. */
+function buildUrlTargets(): UrlTarget[] {
+  const web = ENS_KEYS.agentEndpointWeb, a2a = ENS_KEYS.agentEndpointA2a, ctxKey = ENS_KEYS.agentContext;
+  const common = (): [string, string][] => [['url', DASH], [web, DASH]];
+  const t: UrlTarget[] = [];
+
+  // Members: url + web + agent-context (sellable services + prices from the catalog, pay = netted-iou/exact).
+  // No a2a and no x402 — members are not publicly reachable through the tunnel today.
+  for (const m of MEMBERS) {
+    const name = `${m.label}.${PARENT}`;
+    const context = buildAgentContext({
+      name, role: m.label, sells: memberSells(m.label),
+      pay: { assets: [settlement], schemes: ['netted-iou', 'exact'] }, netted: contractRec,
+    });
+    t.push({ name, records: [...common(), [ctxKey, context]] });
+  }
+
+  // data: url + web + a2a card are phase 1 (Vercel only, no tunnel host). netted.x402Endpoint and
+  // the data agent-context embed the tunnel host, so they are deferred to phase 2.
+  {
+    const name = `data.${PARENT}`;
+    const records: [string, string][] = [...common(), [a2a, cardUrl('data')]];
+    if (!phase1) {
+      const x402 = `${EDGE}/data/v1`;
+      // decision 4: keep lcol-price and the per-label forecast; drop the no-label /forecast
+      // ("forecast-bulk") until its route is tunnel-tested in phase 2.
+      const sells: AgentSell[] = [
+        { service: 'lcol-price', price: String(dataPrice.spot), url: `${x402}/lcol/price` },
+        { service: 'forecast', price: String(dataPrice.forecast), url: `${x402}/forecast/{label}` },
+      ];
+      const context = buildAgentContext({
+        name, role: 'data', sells, pay: { assets: [settlement], schemes: ['exact'] },
+        a2a: cardUrl('data'), x402, netted: contractRec,
+      });
+      records.push([ENS_KEYS.x402Endpoint, x402], [ctxKey, context]);
+    }
+    t.push({ name, records });
+  }
+
+  // netted-agent: url + web + a2a card + agent-context. Free quote API, so no priced sells and no x402.
+  {
+    const name = `netted-agent.${PARENT}`;
+    const context = buildAgentContext({
+      name, role: 'netted-agent',
+      note: 'Credit, bridge, liquidation and recovery officer; serves free quote evaluations over A2A.',
+      a2a: cardUrl('netted-agent'), netted: contractRec,
+    });
+    t.push({ name, records: [...common(), [a2a, cardUrl('netted-agent')], [ctxKey, context]] });
+  }
+
+  // market (customer) + solvers: url + web + a minimal agent-context. No a2a/x402/sells.
+  t.push({ name: `market.${PARENT}`, records: [...common(), [ctxKey, buildAgentContext({
+    name: `market.${PARENT}`, role: 'market',
+    note: 'Demonstration customer: places outside orders (reports, charts) that the fleet fulfils.',
+  })]] });
+  for (const label of ['solver-a', 'solver-b']) {
+    t.push({ name: `${label}.${PARENT}`, records: [...common(), [ctxKey, buildAgentContext({
+      name: `${label}.${PARENT}`, role: label, netted: contractRec,
+      note: 'Clearing solver: proposes debt-cycle clearings to the Netted contract and earns solver rewards.',
+    })]] });
+  }
+
+  // editor-2 (regrown, not joined): url + web + agent-context only, and the context must NOT claim it
+  // can trade or sell (decision 6) — no sells, no pay, no netted reference.
+  {
+    const name = `editor-2.${PARENT}`;
+    const context = buildAgentContext({
+      name, role: 'editor', replaces: `editor.${PARENT}`,
+      note: 'Regrown replacement for editor.netted.eth. Registered in ENS but not joined to the Netted contract, so it cannot trade or settle yet.',
+    });
+    t.push({ name, records: [...common(), [ctxKey, context]] });
+  }
+
+  return t;
+}
+
+async function runUrls() {
+  console.log(`=== setup-ens.ts --urls ${phase1 ? '[PHASE 1 — no tunnel host]' : '[FULL]'} ${dryRun ? '(DRY RUN)' : '(LIVE)'} — parent ${PARENT} ===`);
+  assert.ok(DASH, 'Set DASHBOARD_URL in .env');
+  if (!phase1) assert.ok(EDGE, 'Set PUBLIC_EDGE_URL in .env (phase 2 records need the tunnel/Render host)');
+  const startBal = await ownerBalance();
+  console.log(`owner ${owner.address}  balance ${formatEther(startBal)} ETH`);
+  console.log(`dashboard ${DASH}${phase1 ? '' : `\nedge      ${EDGE}`}\n`);
+
+  const setup = JSON.parse(readFileSync(new URL('../data/ens-setup.json', import.meta.url), 'utf8')) as { names: Record<string, { resolver: Address }> };
+  const targets = buildUrlTargets();
+  const ur = ENS_SEPOLIA.universalResolver as Address;
+
+  // Belt-and-suspenders: in phase 1 no record value may contain the tunnel host.
+  if (phase1 && EDGE) {
+    const host = new URL(EDGE).host;
+    for (const { name, records } of targets) {
+      for (const [key, value] of records) {
+        assert.ok(!value.includes(host), `phase 1 leak: ${name} ${key} contains tunnel host ${host}`);
+      }
+    }
+  }
+
+  let changedNames = 0, changedRecords = 0;
+  for (const { name, records } of targets) {
+    const resolver = setup.names[name]?.resolver;
+    assert.ok(resolver, `no resolver for ${name} in data/ens-setup.json — run setup-ens.ts (without --urls) first`);
+    const current = await Promise.all(records.map(([key]) =>
+      sep.getEnsText({ name, key, universalResolverAddress: ur }).catch(() => null)));
+    console.log(`\n${name}  (resolver ${resolver})`);
+    const changed: [string, string][] = [];
+    records.forEach(([key, value], i) => {
+      const same = (current[i] ?? '') === value;
+      if (!same) changed.push([key, value]);
+      const mark = same ? '=' : '~';
+      if (key === ENS_KEYS.agentContext) {
+        console.log(`  ${mark} ${key}:`);
+        console.log(JSON.stringify(JSON.parse(value), null, 2).split('\n').map((l) => `      ${l}`).join('\n'));
+      } else {
+        console.log(`  ${mark} ${key} = ${value}`);
+      }
+    });
+    if (changed.length) { changedNames++; changedRecords += changed.length; }
+    else console.log('  (all current — nothing to write)');
+
+    if (!dryRun && changed.length) {
+      assert.ok(await hasCode(resolver), `${name}: no code at resolver ${resolver}`);
+      const dns = dnsEncode(name);
+      const calls = changed.map(([key, value]) => setText([dns, key, value]));
+      await wait(await ownerW.writeContract({ address: resolver, abi: RESOLVER_ABI, functionName: 'multicall', args: [calls] }), `write ${changed.length} record(s) to ${name}`);
+      const after = await Promise.all(changed.map(([key]) => sep.getEnsText({ name, key, universalResolverAddress: ur }).catch(() => null)));
+      changed.forEach(([key, value], i) => {
+        const ok = (after[i] ?? '') === value;
+        console.log(`    read-back ${key}: ${ok ? '✅' : '❌ got ' + (after[i] ?? 'null')}`);
+        assert.ok(ok, `${name} ${key} read-back mismatch`);
+      });
+    }
+  }
+
+  console.log(`\n=== ${dryRun ? 'DRY RUN ' : ''}SUMMARY ===`);
+  console.log(`names needing writes : ${changedNames} / ${targets.length}`);
+  console.log(`records to write     : ${changedRecords}`);
+  if (dryRun) {
+    const estGas = BigInt(changedNames) * 50_000n + BigInt(changedRecords) * 33_000n; // one multicall per name
+    const gasPrice = await sep.getGasPrice();
+    const cost = estGas * gasPrice;
+    console.log(`est gas ~${estGas} @ ${formatEther(gasPrice * 10n ** 9n)} (gwei*1e9) => ~${formatEther(cost)} ETH`);
+    console.log(`owner balance ${formatEther(startBal)} ETH — ${startBal > cost ? 'sufficient' : 'INSUFFICIENT'}`);
+    console.log('\nDRY RUN — nothing sent. Review above, then re-run without --dry-run to write.');
+    return;
+  }
+  const endBal = await ownerBalance();
+  console.log(`\nowner balance ${formatEther(endBal)} ETH (spent ${formatEther(startBal - endBal)})`);
 }
 
 async function hederaAccountId(evm: Address): Promise<string> {

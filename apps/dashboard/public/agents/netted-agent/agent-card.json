@@ -1,0 +1,33 @@
+{
+  "name": "netted-agent.netted.eth",
+  "description": "Netted credit officer: evaluates supplier quotes over A2A. Credit, bridge, liquidation and recovery run on Hedera with HCS audit records.",
+  "version": "1.0.0",
+  "supportedInterfaces": [
+    {
+      "url": "https://seventh-growl-swept.ngrok-free.dev/a2a",
+      "protocolBinding": "JSONRPC",
+      "protocolVersion": "1.0"
+    }
+  ],
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false
+  },
+  "defaultInputModes": [
+    "application/json",
+    "text/plain"
+  ],
+  "defaultOutputModes": [
+    "application/json"
+  ],
+  "skills": [
+    {
+      "id": "quotes",
+      "name": "Quotes",
+      "description": "Evaluate supplier quotes.",
+      "tags": [
+        "quotes"
+      ]
+    }
+  ]
+}
