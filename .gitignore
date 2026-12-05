@@ -61,3 +61,5 @@ coverage/
 # Local handoff / working notes (not committed)
 /HANDOFF.md
 /NOTES.md
+.vercel
+.env*

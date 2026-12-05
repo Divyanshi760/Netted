@@ -30,6 +30,8 @@ After building, run `pnpm --filter @netted/solver start` with `NETTED_CONTRACT` 
 
 Services read the root `.env` when it exists. Add settings from `.env.example` as needed, and keep local keys in ignored files such as `.env` and `data/agents.json`.
 
+In the demo economy, members buy and sell services on credit to exercise the credit, clearing, and settlement flow — that is what Netted demonstrates, not content generation. The service **deliverables themselves are stub strings** (e.g. `"<seller> delivered <service>"` in `services/agents/src/economy/jobs.ts`); the prices and recipes are in `services/agents/src/economy/catalog.ts`. The on-chain IOU issuance, clearing, and settlement are real.
+
 ## Testnet acceptance
 
 With the demo accounts bootstrapped and the workspace built, run the restart test with any other solver process stopped. It issues three 1 LUSD IOUs, kills Solver A after its proposal, and starts a fresh process. The test requires the restarted solver to recover the winning reductions from calldata and finalize that round. It checks that each IOU is `Cleared` with zero remaining and compares every participant's LUSD balance before and after.
