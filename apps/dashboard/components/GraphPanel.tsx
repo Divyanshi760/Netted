@@ -1,0 +1,110 @@
+'use client';
+import { useMemo } from 'react';
+import { ReactFlow, Background, Controls, type Node, type Edge, MarkerType } from '@xyflow/react';
+import '@xyflow/react/dist/style.css';
+import { config, hashscan } from '../lib/config';
+import { formatLusd, relativeTime } from '../lib/format';
+import { usePolling } from '../lib/usePolling';
+import { fetchContractLogsPaged, decodeLogs, type Labeler } from '../lib/netted';
+import { buildGraph, type GraphModel } from '../lib/graph';
+import { Eyebrow, PanelHead, Ext, LoadingState, ErrorState, EmptyState } from './ui';
+
+async function loadGraph(): Promise<GraphModel> {
+  return buildGraph(decodeLogs(await fetchContractLogsPaged()));
+}
+
+const ACCENT = '#f1cd70';
+const DANGER = '#ec8f81';
+
+/** Deterministic circular layout so the picture is stable across polls. */
+function layout(model: GraphModel, label: Labeler): { nodes: Node[]; edges: Edge[] } {
+  const ids = [...model.nodes].sort();
+  const R = Math.max(150, ids.length * 46);
+  const pos = new Map<string, { x: number; y: number }>();
+  ids.forEach((addr, i) => {
+    const a = (i / ids.length) * Math.PI * 2 - Math.PI / 2;
+    pos.set(addr, { x: Math.cos(a) * R, y: Math.sin(a) * R });
+  });
+
+  const nodes: Node[] = ids.map((addr) => ({
+    id: addr,
+    position: pos.get(addr)!,
+    data: { label: label(addr) },
+    style: {
+      background: '#30312b', color: '#f7f5e9', border: '1px solid #726d58',
+      borderRadius: 0, padding: '8px 14px', fontSize: 12, fontWeight: 600,
+      fontFamily: 'var(--font-jetbrains), monospace',
+    },
+  }));
+
+  const max = model.edges.reduce((m, e) => (e.amount > m ? e.amount : m), 1n);
+  const edges: Edge[] = model.edges.map((e) => {
+    const width = 1.5 + Number((e.amount * 1000n) / max) / 1000 * 5;
+    const color = e.claim ? DANGER : ACCENT;
+    return {
+      id: `${e.source}->${e.target}`,
+      source: e.source,
+      target: e.target,
+      label: `${formatLusd(e.amount)} LUSD`,
+      labelStyle: { fill: '#f7f5e9', fontSize: 11, fontFamily: 'var(--font-jetbrains), monospace' },
+      labelBgStyle: { fill: '#1e1f1c' },
+      labelBgPadding: [4, 2] as [number, number],
+      style: { stroke: color, strokeWidth: width, strokeDasharray: e.claim ? '6 4' : undefined },
+      markerEnd: { type: MarkerType.ArrowClosed, color, width: 16, height: 16 },
+      animated: false,
+    };
+  });
+  return { nodes, edges };
+}
+
+export function GraphPanel({ labeler }: { labeler: Labeler }) {
+  const { data, loading, error, updatedAt } = usePolling<GraphModel>(loadGraph, config.pollMs * 2);
+  const model = data ?? { nodes: [], edges: [], totalOpen: 0n };
+  const { nodes, edges } = useMemo(() => layout(model, labeler), [model, labeler]);
+
+  return (
+    <section id="graph" className="mt-11 scroll-mt-20">
+      <Eyebrow>Debt graph</Eyebrow>
+      <PanelHead
+        title="Outstanding debt by agent"
+        desc="The graph uses Netted contract events to show who owes whom. Each arrow points from debtor to creditor, and thicker lines represent larger balances."
+        meta={
+          <span>
+            {updatedAt ? `${formatLusd(model.totalOpen)} LUSD open · updated ${relativeTime(Math.floor(updatedAt / 1000))}` : 'loading'}
+            {' · '}<Ext href={hashscan.contract()}>contract</Ext>
+          </span>
+        }
+      />
+      <div className="card">
+        {loading && model.nodes.length === 0 ? (
+          <LoadingState label="reconstructing open IOUs from chain history…" />
+        ) : error && model.nodes.length === 0 ? (
+          <ErrorState error={error} />
+        ) : model.nodes.length === 0 ? (
+          <EmptyState label="There are no outstanding IOUs or claims." />
+        ) : (
+          <div className="live-graph-canvas">
+            <ReactFlow
+              nodes={nodes}
+              edges={edges}
+              colorMode="dark"
+              fitView
+              fitViewOptions={{ padding: 0.25 }}
+              nodesDraggable={false}
+              nodesConnectable={false}
+              elementsSelectable={false}
+              proOptions={{ hideAttribution: false }}
+            >
+              <Background bgColor="#1e1f1c" color="#66624f" gap={28} />
+              <Controls showInteractive={false} />
+            </ReactFlow>
+          </div>
+        )}
+      </div>
+      <p className="mt-2.5 text-dim text-[11.5px]">
+        Edges are the summed remaining amount of all open IOUs between a pair, from <span className="font-mono">IOUIssued</span> less
+        <span className="font-mono"> IOUReduced / IOUSettled / IOUCancelled</span>. Amber shows live debt. Dashed red shows claims against defaulted members.
+      </p>
+    </section>
+  );
+}

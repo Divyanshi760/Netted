@@ -1,0 +1,22 @@
+{
+  "registry": "0x8004A818BFB912233c491871b3d84c89A494BD9e",
+  "registry7930": "0x0001000003aa36a7148004a818bfb912233c491871b3d84c89a494bd9e",
+  "chainId": 11155111,
+  "agents": {
+    "netted-agent.netted.eth": {
+      "agentId": "11702",
+      "registerTx": "0xc6aa0c9cf2495321742acc17e815c2c3c2895526569ff2aba077baf83d0e7daf",
+      "recordTx": "0xf8533171eb66c84c5e5ecf91b8cac95e9eee5c16a23b6aa110b6e0730bdca2ce"
+    },
+    "writer.netted.eth": {
+      "agentId": "11703",
+      "registerTx": "0x8d436bbed0fe1352235878c4929c11abfce0b3dc7d23c4410f7fb16ff0fbbe11",
+      "recordTx": "0x20829c36b650d0357a846b9cfaa9a2d0ed691c97684e35d03da6d7938917d495"
+    },
+    "analyst.netted.eth": {
+      "agentId": "11704",
+      "registerTx": "0xc86776e8848e47168caf507222932ae6cff296beb3686bba75d6f1c474a7e3ab",
+      "recordTx": "0x5c83410fd387efdddf06cd1b3167c37d54241222e29368ece021a745cfb2c327"
+    }
+  }
+}

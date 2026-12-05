@@ -1,0 +1,75 @@
+{
+  "parent": "netted.eth",
+  "names": {
+    "writer.netted.eth": {
+      "resolver": "0x143704fc805DB9B677222a79F48A96833523B47f",
+      "member": true,
+      "role": "writer"
+    },
+    "analyst.netted.eth": {
+      "resolver": "0x5FDa4b504987dF4F9307274d189CF428B167c35E",
+      "member": true,
+      "role": "analyst"
+    },
+    "sage.netted.eth": {
+      "resolver": "0x172042Fb1dF8bd6FAa619D0fb15fD331F709154D",
+      "member": true,
+      "role": "sage"
+    },
+    "render.netted.eth": {
+      "resolver": "0xAbe389799433346FcdD756d88C6bb04cB6BA0097",
+      "member": true,
+      "role": "render"
+    },
+    "scout.netted.eth": {
+      "resolver": "0xbd8e4f1542F4730785081615D9DBDb8EcDA4a976",
+      "member": true,
+      "role": "scout"
+    },
+    "quant.netted.eth": {
+      "resolver": "0xF89a1e2c9259cc43697D7B64a42969A6f4dd1cCe",
+      "member": true,
+      "role": "quant"
+    },
+    "translate.netted.eth": {
+      "resolver": "0x8B1025462ceeDB7624CE4A93F5A5BCf61b5C1712",
+      "member": true,
+      "role": "translate"
+    },
+    "editor.netted.eth": {
+      "resolver": "0x18912FdFDE7482e9A6454F4FC0319a1B00c882bB",
+      "member": true,
+      "role": "editor"
+    },
+    "market.netted.eth": {
+      "resolver": "0xF551d4b409297D3CF6f812EE780229826d9A4156",
+      "member": false,
+      "role": "market"
+    },
+    "data.netted.eth": {
+      "resolver": "0x6f0ACf8e4b2C3A12601aA7Eb8E545d01E4438250",
+      "member": false,
+      "role": "data"
+    },
+    "netted-agent.netted.eth": {
+      "resolver": "0x1C547BE3cA0Fc8f09E12302E9d9240FB5F018948",
+      "member": false,
+      "role": "netted-agent"
+    },
+    "solver-a.netted.eth": {
+      "resolver": "0x71C48244e66F62CFdB6286fFB38Aa95af4da57c6",
+      "member": false,
+      "role": "solver-a"
+    },
+    "solver-b.netted.eth": {
+      "resolver": "0xb3CEc73d99f29a948c119E5CAeDb7891c78D0eE4",
+      "member": false,
+      "role": "solver-b"
+    },
+    "editor-2.netted.eth": {
+      "resolver": "0x1Ad413eCFFdc15c9cf7fd9E068CE3c9A9a611684",
+      "member": true,
+      "role": "editor"
+    }
+  }
+}

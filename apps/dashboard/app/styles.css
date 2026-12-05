@@ -1,14 +1,239 @@
+@import "tailwindcss";
+
+/* ============================================================================
+   Netted editorial theme
+   Full-bleed alternating bands: butter yellow → near-black → warm beige → sun.
+   Instrument Sans display, Inter body, JetBrains Mono for every value/label.
+   Sharp corners (radius 0), hairline rules, ■ eyebrows, technical figure cards.
+   Token names kept so the live dashboard panels restyle automatically.
+   ============================================================================ */
+
+@theme {
+  /* bands */
+  --color-bg: #f7f5e9;          /* page base (warm paper) */
+  --color-butter: #fbf6cc;      /* hero pale yellow */
+  --color-sun: #f1cd70;         /* bright yellow band + highlight */
+  --color-beige: #eeebdc;       /* light warm band */
+  --color-ink: #242421;         /* near-black band + text */
+  --color-coal: #252523;        /* dark node / figure fill */
+
+  /* surfaces (light bands) */
+  --color-elev: #fffdf6;
+  --color-surface: #ffffff;
+  --color-surface-2: #252523;   /* dark node fill reused by graph */
+  --color-rule: #d4d0bd;
+  --color-edge: rgba(27, 26, 23, 0.14);
+  --color-edge-strong: rgba(27, 26, 23, 0.30);
+  --color-edge-dark: rgba(243, 240, 232, 0.16);
+
+  /* text (on light) */
+  --color-fg: #242421;
+  --color-muted: #59584f;
+  --color-dim: #686457;
+  --color-cream: #f7f5e9;       /* text on dark bands */
+  --color-dim-on-dark: #9b958b;
+
+  /* accent = ink by default; sun is the highlight */
+  --color-accent: #8a6f28;      /* legible gold for links/numbers on light */
+  --color-accent-soft: rgba(243, 224, 133, 0.35);
+  --color-accent-line: rgba(138, 111, 40, 0.5);
+  --color-warn: #a9762a;
+  --color-warn-soft: rgba(169, 118, 42, 0.14);
+  --color-danger: #9f3a32;
+  --color-danger-soft: rgba(159, 58, 50, 0.1);
+
+  --font-sans: var(--font-inter), "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-display: var(--font-display), "Instrument Sans", var(--font-inter), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --radius-xl: 0px;
+}
+
+
 :root {
-  color-scheme: light dark;
-  font-family: system-ui, sans-serif;
+  --netted-gutter: clamp(20px, 4.25vw, 72px);
+  --netted-hero-size: clamp(40px, 5.2vw, 76px);
+}
+@media (max-width: 620px) {
+  :root { --netted-hero-size: clamp(33px, 9.4vw, 49px); }
 }
 
-main {
-  max-width: 48rem;
-  margin: 12vh auto;
-  padding-inline: 1.5rem;
+@layer base {
+  html { color-scheme: light; }
+  body {
+    @apply bg-bg text-fg font-sans antialiased;
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  ::selection { background: var(--color-sun); color: var(--color-ink); }
+
+  h1, h2, h3 { font-family: var(--font-display); }
 }
 
-p {
-  line-height: 1.6;
+@layer components {
+  /* --- display type --- */
+  .display {
+    font-family: var(--font-display);
+    letter-spacing: -0.03em;
+    line-height: 0.98;
+    font-weight: 500;
+  }
+
+  /* --- 88px engineering grid, for dark bands and figure cards --- */
+  .grid-ink {
+    background-image:
+      linear-gradient(rgba(243, 240, 232, 0.05) 1px, transparent 0),
+      linear-gradient(90deg, rgba(243, 240, 232, 0.05) 1px, transparent 0);
+    background-size: 44px 44px, 44px 44px;
+  }
+  .grid-light {
+    background-image:
+      linear-gradient(rgba(27, 26, 23, 0.04) 1px, transparent 0),
+      linear-gradient(90deg, rgba(27, 26, 23, 0.04) 1px, transparent 0);
+    background-size: 44px 44px, 44px 44px;
+  }
+
+  /* --- ■ eyebrow --- */
+  .eyebrow {
+    @apply inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.14em] uppercase text-dim;
+  }
+  .eyebrow::before { content: "\25A0"; @apply text-[9px]; color: currentColor; opacity: 0.8; }
+
+  /* --- figure card (dark technical panel) --- */
+  .figure {
+    background: var(--color-ink);
+    color: var(--color-cream);
+    @apply border border-edge-strong;
+  }
+  .figure-label { @apply font-mono text-[10.5px] tracking-[0.14em] uppercase; color: var(--color-dim-on-dark); }
+
+  /* --- buttons --- */
+  .btn { @apply inline-flex items-center gap-2 font-medium text-[13px] px-5 py-2.5 no-underline transition; }
+  .btn-sun { background: var(--color-sun); color: var(--color-ink); }
+  .btn-sun:hover { filter: brightness(1.04); }
+  .btn-ink { background: var(--color-ink); color: var(--color-cream); }
+  .btn-ink:hover { opacity: 0.9; }
+  .btn-outline { border: 1px solid var(--color-edge-strong); color: var(--color-fg); }
+  .btn-outline:hover { border-color: var(--color-ink); }
+
+  /* --- card (light band) --- */
+  .card { background: var(--color-surface); @apply border border-edge overflow-hidden; }
+
+  .link {
+    @apply text-fg transition-colors cursor-pointer;
+    border-bottom: 1px solid var(--color-edge-strong);
+  }
+  .link:hover { @apply text-accent; border-color: var(--color-accent-line); }
+  .ext::after { content: " \2197"; @apply text-dim text-[0.85em]; }
+
+  .pill {
+    @apply inline-flex items-center gap-1.5 font-mono text-[11px] uppercase px-2.5 py-0.5 border border-edge-strong text-muted;
+  }
+  .pill.active { color: var(--color-accent); background: var(--color-accent-soft); border-color: var(--color-accent-line); }
+  .pill.at_risk, .pill.warn { color: var(--color-warn); background: var(--color-warn-soft); border-color: rgba(169,118,42,0.4); }
+  .pill.in_default, .pill.danger { color: var(--color-danger); background: var(--color-danger-soft); border-color: rgba(159,58,50,0.35); }
+  .pill.pruned { color: var(--color-dim); background: transparent; border-color: var(--color-edge-strong); text-decoration: line-through; }
+  .pill.none { color: var(--color-dim); background: transparent; border-style: dashed; }
+
+  .tag {
+    @apply font-mono text-[10px] tracking-[0.08em] uppercase px-1.5 py-0.5 border border-edge-strong text-dim;
+  }
+  .tag.accent { color: var(--color-accent); border-color: var(--color-accent-line); }
+  .tag.warn { color: var(--color-warn); }
+  .tag.danger { color: var(--color-danger); }
+
+  table.grid { @apply w-full text-[13px]; border-collapse: collapse; }
+  table.grid th {
+    @apply text-left font-mono text-[10.5px] tracking-[0.12em] uppercase text-dim font-medium px-3.5 py-3 border-b border-edge whitespace-nowrap;
+  }
+  table.grid td { @apply px-3.5 py-3 border-b border-edge align-middle; }
+  table.grid tr:last-child td { @apply border-b-0; }
+  table.grid tbody tr:hover { background: rgba(27, 26, 23, 0.035); }
+
+  .state { @apply px-4 py-7 text-center text-dim text-[13px]; }
+  .state.error { @apply text-danger; }
+}
+
+/* React Flow dark overrides for the landing diagram */
+.rf-dark .react-flow__attribution { display: none; }
+.rf-dark .react-flow__edge-text { fill: var(--color-dim-on-dark); font-family: var(--font-mono); font-size: 10px; }
+.rf-dark .react-flow__edge-textbg { fill: var(--color-ink); }
+
+/* Shared landing and live navigation. */
+.netted-shell {
+  width: min(100%, 1680px);
+  margin-inline: auto;
+  padding-inline: var(--netted-gutter);
+}
+
+.netted-header {
+  background: var(--color-bg);
+  border-bottom: 1px solid var(--color-rule);
+}
+
+.netted-header-inner {
+  min-height: 78px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(14px, 3vw, 42px);
+}
+
+.netted-brand {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  gap: 10px;
+  color: var(--color-ink);
+  font: 650 25px/1 var(--font-display);
+  letter-spacing: -.055em;
+}
+
+.netted-mark { width: 25px; height: 25px; position: relative; flex: none; }
+.netted-mark::before, .netted-mark::after {
+  content: "";
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  border: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+.netted-mark::before { top: 3px; left: 2px; }
+.netted-mark::after { bottom: 3px; right: 2px; }
+
+.netted-header nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px clamp(13px, 2.8vw, 40px);
+  font: 500 15px/1.3 var(--font-display);
+}
+.netted-header nav a:hover { text-decoration: underline; text-underline-offset: .2em; }
+
+.netted-header-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 13px;
+  justify-self: end;
+  min-height: 44px;
+  padding: 8px 13px;
+  background: var(--color-sun);
+  color: var(--color-ink);
+  border: 1px solid var(--color-ink);
+  font: 600 14px/1.3 var(--font-display);
+}
+.netted-header-cta:hover { background: var(--color-ink); color: var(--color-cream); }
+.netted-header a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+
+@media (max-width: 850px) {
+  .netted-header-inner { grid-template-columns: 1fr auto; min-height: 0; gap: 0 12px; padding-top: 13px; }
+  .netted-header nav {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    gap: 8px 14px;
+    padding-block: 13px;
+    font-size: 13px;
+  }
 }
