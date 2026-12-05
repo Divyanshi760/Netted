@@ -11,7 +11,7 @@
  */
 import {
   type Abi, type Address, type Hex, type PublicClient,
-  keccak256, stringToHex, encodeAbiParameters, toHex,
+  keccak256, stringToHex, encodeAbiParameters, decodeAbiParameters, encodeFunctionData, toHex,
 } from 'viem';
 import { namehash, normalize } from 'viem/ens';
 
@@ -46,10 +46,16 @@ export const REGISTRY_ROLE = {
   CAN_TRANSFER: 1n << 28n,
 } as const;
 
-/** PermissionedResolver roles. */
+/**
+ * PermissionedResolver roles. SET_DATA (bit 24) gates setData for ENSIP-24/28 data records —
+ * distinct from SET_TEXT; confirmed on-chain by the EAC revert (missing roles = 1<<24) when the
+ * owner, holding only SET_TEXT/SET_ADDRESS, tried setData. (Do not confuse with the registry's
+ * SET_RESOLVER, also bit 24 but in a separate role table.)
+ */
 export const RESOLVER_ROLE = {
   SET_ADDRESS: 1n << 0n,
   SET_TEXT: 1n << 4n,
+  SET_DATA: 1n << 24n,
 } as const;
 
 /**
@@ -75,7 +81,8 @@ export const SUBREGISTRY_OWNER_BITMAP =
  */
 export const RESOLVER_ADMIN_BITMAP =
   RESOLVER_ROLE.SET_ADDRESS | adminOf(RESOLVER_ROLE.SET_ADDRESS) |
-  RESOLVER_ROLE.SET_TEXT | adminOf(RESOLVER_ROLE.SET_TEXT);
+  RESOLVER_ROLE.SET_TEXT | adminOf(RESOLVER_ROLE.SET_TEXT) |
+  RESOLVER_ROLE.SET_DATA | adminOf(RESOLVER_ROLE.SET_DATA);
 
 // ---------------------------------------------------------------------------
 // ABIs (exact signatures from the deployed contracts, via Sourcify v2).
@@ -111,6 +118,7 @@ export const RESOLVER_ABI = [
   { type: 'function', name: 'setText', stateMutability: 'nonpayable', inputs: [{ name: 'name', type: 'bytes' }, { name: 'key', type: 'string' }, { name: 'value', type: 'string' }], outputs: [] },
   { type: 'function', name: 'setAddress', stateMutability: 'nonpayable', inputs: [{ name: 'name', type: 'bytes' }, { name: 'coinType', type: 'uint256' }, { name: 'addressBytes', type: 'bytes' }], outputs: [] },
   { type: 'function', name: 'setData', stateMutability: 'nonpayable', inputs: [{ name: 'name', type: 'bytes' }, { name: 'key', type: 'string' }, { name: 'value', type: 'bytes' }], outputs: [] },
+  { type: 'function', name: 'data', stateMutability: 'view', inputs: [{ name: 'node', type: 'bytes32' }, { name: 'key', type: 'string' }], outputs: [{ type: 'bytes' }] },
   { type: 'function', name: 'grantRootRoles', stateMutability: 'nonpayable', inputs: [{ name: 'roleBitmap', type: 'uint256' }, { name: 'account', type: 'address' }], outputs: [{ type: 'bool' }] },
   { type: 'function', name: 'revokeRootRoles', stateMutability: 'nonpayable', inputs: [{ name: 'roleBitmap', type: 'uint256' }, { name: 'account', type: 'address' }], outputs: [{ type: 'bool' }] },
   { type: 'function', name: 'hasRootRoles', stateMutability: 'view', inputs: [{ name: 'roleBitmap', type: 'uint256' }, { name: 'account', type: 'address' }], outputs: [{ type: 'bool' }] },
@@ -222,4 +230,84 @@ export function dnsEncode(name: string): Hex {
   }
   bytes.push(0);
   return toHex(new Uint8Array(bytes));
+}
+
+// ---------------------------------------------------------------------------
+// ENSIP-25: AI-agent registry verification (docs.ens.domains/ensip/25).
+// A name proves it owns an ERC-8004 registry entry by setting the text record
+//   agent-registration[<registry>][<agentId>] = "1"
+// where <registry> is the ERC-7930 interoperable address of the registry.
+// ---------------------------------------------------------------------------
+
+/**
+ * ERC-8004 IdentityRegistry — the 0x8004… CREATE2 singleton on Sepolia (the ENSIP-25 target
+ * chosen 2026-12-05). Overridable via the ERC8004_IDENTITY_REGISTRY env; kept here so the
+ * encoder and the register script share one source of truth.
+ */
+export const ERC8004_IDENTITY_REGISTRY_SEPOLIA =
+  '0x8004A818BFB912233c491871b3d84c89A494BD9e' as Address;
+
+/**
+ * ERC-7930 interoperable address for an EVM contract. Byte layout:
+ *   version(2) | chainType(2) | chainRefLen(1) | chainRef(n) | addrLen(1) | address(m)
+ * version = 0x0001, chainType = 0x0000 (eip155). chainRef is the chain id as a big-endian
+ * byte string with leading zero bytes stripped (minimal). Pinned to the ENSIP-25 mainnet
+ * vector in the tests: erc7930(1, 0x8004A169…a432) ===
+ *   0x000100000101148004a169fb4a3325136eb29fa0ceb6d2e539a432
+ */
+export function erc7930(chainId: bigint | number, address: Address): Hex {
+  const addr = address.toLowerCase().replace(/^0x/, '');
+  if (!/^[0-9a-f]{40}$/.test(addr)) throw new Error('erc7930: expected a 20-byte EVM address');
+  let ref = BigInt(chainId).toString(16);
+  if (ref === '0') ref = '';          // chain id 0 encodes as a zero-length reference
+  else if (ref.length % 2) ref = `0${ref}`;
+  const refLen = (ref.length / 2).toString(16).padStart(2, '0');
+  return `0x00010000${refLen}${ref}14${addr}` as Hex;
+}
+
+/**
+ * ENSIP-25 verification text-record key `agent-registration[<registry>][<agentId>]`. The
+ * agentId is a registry-defined id (from ERC-8004 register()) and MUST NOT contain `[`/`]`.
+ * The resolved value MUST be non-empty for the name to be considered verified; we set "1".
+ */
+export function agentRegistrationKey(registry7930: Hex, agentId: bigint | number | string): string {
+  const id = String(agentId);
+  if (id.includes('[') || id.includes(']')) throw new Error('agentRegistrationKey: agentId may not contain [ or ]');
+  return `agent-registration[${registry7930.toLowerCase()}][${id}]`;
+}
+
+// ---------------------------------------------------------------------------
+// ENSIP-24 data-record reads (used by ENSIP-28). A Permissioned Resolver has no standalone
+// getters and answers only through the Universal Resolver's resolve(name, data).
+// ---------------------------------------------------------------------------
+
+/** ENSv2 Universal Resolver — only the resolve(name, data) entrypoint we need. */
+export const UNIVERSAL_RESOLVER_ABI = [
+  {
+    type: 'function', name: 'resolve', stateMutability: 'view',
+    inputs: [{ name: 'name', type: 'bytes' }, { name: 'data', type: 'bytes' }],
+    outputs: [{ type: 'bytes' }, { name: 'resolver', type: 'address' }],
+  },
+] as const satisfies Abi;
+
+/**
+ * Read an ENSIP-24 data record through the Universal Resolver (spec 07 §6.5). Returns the raw
+ * bytes value, or "0x" when unset. Decode with the ENSIP-28 helpers in ./ensip28.
+ */
+export async function getEnsData(
+  client: PublicClient,
+  name: string,
+  key: string,
+  universalResolver: Address = ENS_SEPOLIA.universalResolver as Address,
+): Promise<Hex> {
+  const inner = encodeFunctionData({
+    abi: RESOLVER_ABI, functionName: 'data', args: [namehash(normalize(name)), key],
+  });
+  const [result] = await client.readContract({
+    address: universalResolver, abi: UNIVERSAL_RESOLVER_ABI, functionName: 'resolve',
+    args: [dnsEncode(name), inner],
+  });
+  if (!result || result === '0x') return '0x';
+  const [value] = decodeAbiParameters([{ type: 'bytes' }], result);
+  return (value as Hex) ?? '0x';
 }

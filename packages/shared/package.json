@@ -17,6 +17,10 @@
       "types": "./dist/ens.d.ts",
       "default": "./dist/ens.js"
     },
+    "./ensip28": {
+      "types": "./dist/ensip28.d.ts",
+      "default": "./dist/ensip28.js"
+    },
     "./abis/Netted": {
       "types": "./dist/abis/Netted.d.ts",
       "default": "./dist/abis/Netted.js"
@@ -27,7 +31,8 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && tsc -p tsconfig.abis.json"
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.abis.json",
+    "test": "node --import tsx --test test/*.test.ts"
   },
   "dependencies": {
     "@a2a-js/sdk": "^1.0.0",

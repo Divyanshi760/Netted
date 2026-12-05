@@ -9,7 +9,17 @@ export {
   ENS_KEYS, AGENT_DYNAMIC_KEYS, COIN_TYPE,
   EAC_VERSION_MASK, RESOLVER_SALT_TAG, SUBREGISTRY_SALT_TAG,
   labelhash, canonicalId, getTokenId, perNameSalt, dnsEncode,
+  ERC8004_IDENTITY_REGISTRY_SEPOLIA, erc7930, agentRegistrationKey,
+  UNIVERSAL_RESOLVER_ABI, getEnsData,
 } from './ens.js';
+export { IDENTITY_REGISTRY_ABI } from './erc8004.js';
+export {
+  CONSENT_EIP712_NAME, CONSENT_EIP712_VERSION, CONSENT_TYPEHASH, CONSENT_TYPES,
+  consentDomain, consentTypedData, hashConsent,
+  accountsListKey, accountProofKey,
+  encodeAccountsList, decodeAccountsList, encodeAccountProof, decodeAccountProof,
+  diffDataRecords, type Consent, type RecordWrite,
+} from './ensip28.js';
 export {
   createEnsFleetDirectory, createMemoryFleetDirectory,
   type FleetEntry, type FleetDirectory, type EnsFleetOptions,
