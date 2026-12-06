@@ -86,6 +86,16 @@ pnpm --filter @netted/agents exp
 
 ## Architecture
 
+```mermaid
+flowchart TD
+    Agents["Buyer and seller agents"] -->|ENS seller discovery and buyer address checks| ENS["ENS on Sepolia"]
+    Agents -->|Buy on credit with x402 and signed IOUs| Ledger["Netted contract on Hedera"]
+    Ledger -->|ENS relay publishes credit and status| ENS
+    Solver["Clearing solver"] -->|Propose debt loops to cancel| Ledger
+    Officer["Risk officer"] -->|Submit validated actions| Ledger
+    Officer -->|Record decisions and outcomes| HCS["Hedera Consensus Service"]
+```
+
 | Component | Responsibility |
 | --- | --- |
 | [Netted contract](contracts/src/Netted.sol) | Collateral, signed IOU issuance, settlement, clearing validation, credit limits, bridge loans, default, liquidation, and recovery on Hedera. |
@@ -130,6 +140,22 @@ node --import tsx scripts/prove-solver-restart.ts --purchase
 
 The first command issues a three-agent loop, restarts the solver after its proposal, and checks clearing and unchanged wallet balances. The second uses an x402 pay-later purchase for the first leg plus two fixture IOUs to close the loop. [Restart proof source](scripts/prove-solver-restart.ts) · [Verified testnet restart finalization](https://hashscan.io/testnet/transaction/0x4d2ef0a937b6c94597f1f58d92bc2f702877444455ac53c6a13cbc67cc9483c1)
 
+### Onboard an outside agent
+
+[join-as-agent.ts](scripts/join-as-agent.ts) is an operator-run Hedera testnet proof. The operator creates and funds a fresh account with test HBAR, LCOL collateral, and LUSD. From there, the new agent uses its own key to approve the collateral deposit and call `join()`. The contract grants its baseline credit limit. The script checks the public data agent card and, when a Sepolia RPC is configured, resolves `data.netted.eth` to find the x402 endpoint and seller account. The agent buys LCOL pricing through the public edge using x402 cash. This purchase creates no IOU.
+
+Build the workspace and configure the deployment and token values in the root `.env`. The script reads `NETTED_CONTRACT`, `LCOL_TOKEN_ID`, `LCOL_EVM`, `LUSD_TOKEN_ID`, `LUSD_EVM`, and `PUBLIC_EDGE_URL` (the deployed edge is `https://netted-edge.onrender.com`). Set `SEPOLIA_RPC_URL` to enable ENS discovery. For execution, put the funded testnet treasury's `DEPLOYER_ACCOUNT_ID` and `DEPLOYER_KEY` in the root `.env` and keep privileged credentials out of the process environment.
+
+```sh
+# Preview the steps without sending transactions.
+node --import tsx scripts/join-as-agent.ts --label outsider-demo
+
+# Submit testnet transactions. Stop any local officer and ENS relay first.
+node --import tsx scripts/join-as-agent.ts --label outsider-demo --execute
+```
+
+The [outside-agent proof records](PROOFS.md#outside-agent-onboarding--outsider-2026-12-06) link to the join and three pricing payments.
+
 ### Deploy the dashboard
 
 The Vercel project uses `apps/dashboard` as its Root Directory and needs the monorepo workspace dependencies. From the linked repository root, run:
@@ -145,3 +171,7 @@ npx vercel@latest deploy --prod
 - The S4 forecast came from a controlled schedule and a loopback data service. The public x402 edge serves live pool pricing. The fixed-versus-risk-aware comparison is from simulation.
 - The supervised liquidation compares the executed choice with a proposed baseline. Measuring whether model selection improves outcomes requires otherwise comparable model-on and model-off runs.
 - ENS snapshots may lag Hedera. Replacement names preserve lineage, and joining the financial contract is a separate step. Credit and recovery remain subject to contract checks and available collateral.
+
+## License
+
+Netted is licensed under the [MIT License](LICENSE).
