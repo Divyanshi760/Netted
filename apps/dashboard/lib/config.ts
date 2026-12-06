@@ -47,15 +47,16 @@ export const config = {
 export const hashscan = {
   tx: (hash: string) => `https://hashscan.io/testnet/transaction/${hash}`,
   topic: (id: string = config.hcsTopicId) => `https://hashscan.io/testnet/topic/${id}`,
-  topicMessage: (seq: number, id: string = config.hcsTopicId) =>
-    `https://hashscan.io/testnet/topic/${id}/message/${seq}`,
   contract: (id: string = config.nettedContractId) => `https://hashscan.io/testnet/contract/${id}`,
   account: (id: string) => `https://hashscan.io/testnet/account/${id}`,
 };
 
-export const etherscan = {
-  address: (addr: string) => `https://sepolia.etherscan.io/address/${addr}`,
-  tx: (hash: string) => `https://sepolia.etherscan.io/tx/${hash}`,
+export const hcsMessage = (seq: number, id = config.hcsTopicId) =>
+  `${config.hederaMirrorUrl}/api/v1/topics/${id}/messages/${seq}`;
+
+export const sepoliaExplorer = {
+  address: (addr: string) => `https://eth-sepolia.blockscout.com/address/${addr}`,
+  tx: (hash: string) => `https://eth-sepolia.blockscout.com/tx/${hash}`,
 };
 
 /** ENS app link for a name (ENSv2 / Sepolia). */

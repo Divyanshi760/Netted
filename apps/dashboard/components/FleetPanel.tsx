@@ -1,5 +1,5 @@
 'use client';
-import { config, etherscan, ensApp, hashscan } from '../lib/config';
+import { config, sepoliaExplorer, ensApp, hashscan } from '../lib/config';
 import { formatLusd, formatLcol, relativeTime, isoUtc, NA } from '../lib/format';
 import type { FleetData } from '../lib/useFleet';
 import { usePolling, type Async } from '../lib/usePolling';
@@ -15,7 +15,7 @@ function LineageStrip() {
   return (
     <div className="card p-4 mt-3">
       <ReadStatus read={read} />
-      <div className="text-[11px] uppercase tracking-wide text-dim mb-2">Regrow lineage</div>
+      <div className="text-[11px] uppercase tracking-wide text-dim mb-2">ENS agent replacements</div>
       <div className="flex flex-col gap-2">
         {entries.map((e) => (
           <div key={e.pruned} className="flex flex-wrap items-center gap-2 text-[12.5px]">
@@ -36,7 +36,7 @@ function LineageStrip() {
         ))}
       </div>
       <p className="mt-2 text-dim text-[11.5px]">
-        An agent-decided prune + regrow: the pruned name keeps its records with <span className="font-mono">netted.status=pruned</span> and is listed in <span className="font-mono">netted.pruned</span>; the replacement is added to <span className="font-mono">netted.fleet</span> with a <span className="font-mono">netted.replaces</span> back-pointer. The relay skips pruned labels so it never reverts the status.
+        The retired name keeps its history as <span className="font-mono">netted.status=pruned</span> in <span className="font-mono">netted.pruned</span>. The replacement joins <span className="font-mono">netted.fleet</span> with a <span className="font-mono">netted.replaces</span> link to its predecessor. Hedera membership is shown separately.
       </p>
     </div>
   );
@@ -49,7 +49,7 @@ function Amt({ value, kind }: { value: string | null; kind: 'lusd' | 'lcol' }) {
 }
 
 function Row({ m }: { m: MemberRecords }) {
-  const resolverLink = m.resolver ? etherscan.address(m.resolver) : undefined;
+  const resolverLink = m.resolver ? sepoliaExplorer.address(m.resolver) : undefined;
   return (
     <tr>
       <td>
@@ -59,7 +59,7 @@ function Row({ m }: { m: MemberRecords }) {
           </span>
           <span className="text-dim text-[11px] font-mono">.{config.ensParent}</span>
         </div>
-        <div className="text-dim text-[11px] mt-0.5">role · {m.role ?? NA}</div>
+        <div className="text-dim text-[11px] mt-0.5">Agent role · {m.role ?? NA}</div>
       </td>
       <td><StatusPill status={m.status} /></td>
       <td className="text-right"><Amt value={m.creditLimit} kind="lusd" /></td>
@@ -77,7 +77,7 @@ function Row({ m }: { m: MemberRecords }) {
         ) : <Na />}
       </td>
       <td>
-        {resolverLink ? <Ext href={resolverLink} className="font-mono text-[11px]">resolver</Ext> : <Na />}
+        {resolverLink ? <Ext href={resolverLink} className="font-mono text-[11px]">ENS resolver</Ext> : <Na />}
       </td>
     </tr>
   );
@@ -87,17 +87,17 @@ export function FleetPanel({ fleet }: { fleet: Async<FleetData> }) {
   const members = fleet.data?.members ?? [];
   return (
     <section id="fleet" className="mt-11 scroll-mt-20">
-      <Eyebrow>Fleet &amp; credit state</Eyebrow>
+      <Eyebrow>ENS agent directory</Eyebrow>
       <PanelHead
         title="Agent credit and collateral"
-        desc="Agent names and payment addresses resolve on Sepolia. Credit, balances and status are ENS records relayed from Hedera and may lag the contract."
+        desc="Find agents and resolve their Hedera payment accounts through ENS. Credit, debt and status come from relayed Sepolia ENS records and can lag Hedera."
         meta={<Ext href={ensApp(config.ensParent)}>ENS namespace</Ext>}
       />
       <ReadStatus read={fleet} />
       {members.some(member => member.failedReads) && <p className="read-status">Some ENS records could not be read. Unavailable cells are marked below.</p>}
       <div className="card">
         {fleet.loading && !fleet.data && !fleet.error ? (
-          <LoadingState label="resolving netted.fleet on Sepolia…" />
+          <LoadingState label="Reading the ENS directory on Sepolia…" />
         ) : fleet.error && !fleet.data ? (
           <ErrorState error={fleet.error} retry={fleet.refresh} loading={fleet.loading} />
         ) : members.length === 0 ? (
@@ -109,9 +109,9 @@ export function FleetPanel({ fleet }: { fleet: Async<FleetData> }) {
                 <tr>
                   <th>Agent</th><th>Status</th>
                   <th className="text-right">Credit limit</th>
-                  <th className="text-right">Outstanding</th>
-                  <th className="text-right">Deposit</th>
-                  <th>Hedera address</th><th>Updated</th><th>Source</th>
+                  <th className="text-right">Outstanding debt</th>
+                  <th className="text-right">Collateral</th>
+                  <th>Hedera address</th><th>Record updated</th><th>Source</th>
                 </tr>
               </thead>
               <tbody>
@@ -123,7 +123,7 @@ export function FleetPanel({ fleet }: { fleet: Async<FleetData> }) {
       </div>
       {fleet.data && <LineageStrip />}
       <details className="audit-more"><summary>ENS record details</summary>
-        <p>Credit limits, balances and timestamps use the Netted text records. The Hedera EVM address is resolved through the ENSIP-11 coin-type record.</p>
+        <p>The relay writes credit, balances and timestamps to ENS text records. The payment address comes from the Hedera address record (ENSIP-11).</p>
       </details>
     </section>
   );

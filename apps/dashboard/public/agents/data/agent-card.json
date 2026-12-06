@@ -1,6 +1,6 @@
 {
   "name": "data.netted.eth",
-  "description": "x402-paid pool price data for the Netted economy.",
+  "description": "Public x402 pricing service for Netted’s Hedera testnet collateral pool.",
   "version": "1.0.0",
   "supportedInterfaces": [
     {
@@ -24,7 +24,7 @@
     {
       "id": "lcol-price",
       "name": "LCOL price",
-      "description": "Pool price and volatility.",
+      "description": "Read the testnet pool price and volatility for LCOL collateral.",
       "tags": [
         "price"
       ]

@@ -34,13 +34,13 @@ function label(title: string, sub: string, onDark = true) {
 }
 
 const initialNodes: Node[] = [
-  { id: 'buyer', position: { x: 0, y: 30 }, data: { label: label('Buyer', 'hits paywall') }, style: DARK },
-  { id: 'seller', position: { x: 0, y: 210 }, data: { label: label('Seller', 'delivers work') }, style: DARK },
+  { id: 'buyer', position: { x: 0, y: 30 }, data: { label: label('Buyer', 'signs IOU') }, style: DARK },
+  { id: 'seller', position: { x: 0, y: 210 }, data: { label: label('Seller', 'checks ENS and credit') }, style: DARK },
   { id: 'netted', position: { x: 300, y: 120 }, data: { label: label('Netted', 'clearing contract', false) }, style: SUN },
-  { id: 'solver', position: { x: 300, y: 300 }, data: { label: label('Solvers', 'find the loop') }, style: DARK },
-  { id: 'cleared', position: { x: 600, y: 30 }, data: { label: label('Cleared', '0 cash moved') }, style: DARK },
-  { id: 'officer', position: { x: 600, y: 210 }, data: { label: label('AI officer', 'credit · bridge · default') }, style: DARK },
-  { id: 'audit', position: { x: 880, y: 210 }, data: { label: label('HCS audit', 'signed reasoning') }, style: DARK },
+  { id: 'solver', position: { x: 300, y: 300 }, data: { label: label('Solvers', 'find debt loops') }, style: DARK },
+  { id: 'cleared', position: { x: 600, y: 30 }, data: { label: label('Cleared debt', 'offset in loops') }, style: DARK },
+  { id: 'officer', position: { x: 600, y: 210 }, data: { label: label('Risk officer', 'credit · bridge · default') }, style: DARK },
+  { id: 'audit', position: { x: 880, y: 210 }, data: { label: label('HCS audit', 'decision + outcome') }, style: DARK },
 ];
 
 const SOLID = { stroke: 'rgba(243,240,232,0.45)', strokeWidth: 1.5 };
@@ -49,8 +49,8 @@ const GOLD = { stroke: '#f3e085', strokeWidth: 2 };
 const arrow = (color: string) => ({ type: MarkerType.ArrowClosed, color, width: 14, height: 14 });
 
 const edges: Edge[] = [
-  { id: 'b-n', source: 'buyer', target: 'netted', label: 'issue IOU', type: 'smoothstep', style: GOLD, markerEnd: arrow('#f3e085') },
-  { id: 's-n', source: 'seller', target: 'netted', label: 'accept IOU', type: 'smoothstep', style: SOLID, markerEnd: arrow('rgba(243,240,232,0.45)') },
+  { id: 'b-n', source: 'buyer', target: 'netted', label: 'sign IOU', type: 'smoothstep', style: GOLD, markerEnd: arrow('#f3e085') },
+  { id: 's-n', source: 'seller', target: 'netted', label: 'issue IOU', type: 'smoothstep', style: SOLID, markerEnd: arrow('rgba(243,240,232,0.45)') },
   { id: 'sv-n', source: 'solver', target: 'netted', label: 'propose clearing', type: 'smoothstep', style: DASH, markerEnd: arrow('rgba(243,240,232,0.3)') },
   { id: 'n-c', source: 'netted', target: 'cleared', label: 'net the loop', type: 'smoothstep', style: SOLID, markerEnd: arrow('rgba(243,240,232,0.45)') },
   { id: 'n-o', source: 'netted', target: 'officer', label: 'manage risk', type: 'smoothstep', style: SOLID, markerEnd: arrow('rgba(243,240,232,0.45)') },

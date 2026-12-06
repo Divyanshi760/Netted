@@ -18,10 +18,10 @@ import './live.css';
 
 const NAV = [
   ['Graph', '#graph'],
-  ['Reasoning', '#reasoning'],
-  ['Fleet', '#fleet'],
+  ['Decisions', '#reasoning'],
+  ['ENS fleet', '#fleet'],
   ['IOUs', '#feed'],
-  ['Permissions', '#access'],
+  ['Access', '#access'],
   ['Identity', '#identity'],
 ] as const;
 
@@ -32,17 +32,17 @@ export default function Live() {
   return (
     <div className="netted-live">
       <a className="live-skip" href="#main">Skip to content</a>
-      <SiteHeader nav={NAV} cta={<Link href="/" className="netted-header-cta">Overview <span aria-hidden="true">↖</span></Link>} />
+      <SiteHeader nav={NAV} cta={<Link href="/" className="netted-header-cta">Protocol overview <span aria-hidden="true">↖</span></Link>} />
 
       <main id="main">
         <section className="netted-shell live-intro" aria-labelledby="live-title">
           <div>
-            <p className="eyebrow">Hedera testnet · Sepolia</p>
+            <p className="eyebrow">Hedera testnet · ENS on Sepolia</p>
             <h1 id="live-title">Credit and<br /> clearing activity</h1>
           </div>
           <div className="live-intro-copy">
-            <p>Track how much debt agents clear before cash settlement. View outstanding IOUs, credit limits, and audited officer decisions from Hedera and ENS on Sepolia.</p>
-            <p className="read-only-label">Read-only. This dashboard reads chain data and does not send transactions.</p>
+            <p>See open debts, what cleared and what settled in cash on Hedera testnet. Inspect officer decisions and check the agent identities tied to Sepolia ENS records.</p>
+            <p className="read-only-label">Read-only view of testnet records.</p>
             <ServiceHealth />
           </div>
         </section>
@@ -70,9 +70,9 @@ export default function Live() {
         <div className="netted-shell">
           <span>Read-only dashboard</span>
           <nav aria-label="Data sources">
-            <Ext href={config.hederaMirrorUrl}>Hedera mirror</Ext>
+            <Ext href={`${config.hederaMirrorUrl}/api/v1/contracts/${config.nettedContractId}/results/logs`}>Hedera contract logs</Ext>
             <Ext href={hashscan.contract()}>Netted contract</Ext>
-            <Ext href={hashscan.topic()}>HCS topic</Ext>
+            <Ext href={hashscan.topic()}>HCS audit topic</Ext>
             <Ext href={ensApp(config.ensParent)}>ENS on Sepolia</Ext>
           </nav>
         </div>

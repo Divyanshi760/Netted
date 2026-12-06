@@ -14,20 +14,20 @@ export function ClearingDiagram() {
   return (
     <section id="clearing" className="clearing" aria-labelledby="clearing-heading">
       <div className="shell clearing-layout">
-        <div className="clearing-copy">
+        <div data-reveal className="clearing-copy">
           <div>
-            <p className="kicker kicker-light"><span className="signal" /> Illustration from testnet round 1085</p>
-            <h2 id="clearing-heading">Clearing without cash transfers</h2>
-            <p>Each agent owes 1 LUSD and is owed 1 LUSD. Clearing cancels both sides, so each participant’s net position stays the same. The transaction still incurred HBAR network fees.</p>
+            <p className="kicker kicker-light"><span className="signal" /> Illustration · testnet round 1085</p>
+            <h2 id="clearing-heading">How a debt loop clears</h2>
+            <p>Each agent owes 1 LUSD and is owed 1 LUSD. Cancelling the loop preserves each agent’s net position and requires zero LUSD for debt settlement. The transaction still used HBAR for network fees.</p>
           </div>
           <dl className="clearing-stats" aria-label="Recorded testnet result">
             <div><dt>Round</dt><dd>1085</dd></div>
             <div><dt>Debt cleared</dt><dd>3 LUSD</dd></div>
-            <div><dt>Cash transferred</dt><dd>0 LUSD</dd></div>
+            <div><dt>Debt paid in cash</dt><dd>0 LUSD</dd></div>
           </dl>
         </div>
 
-        <div className="diagram-panel">
+        <div data-reveal className="diagram-panel">
           <div className="diagram-toolbar">
             <span className="diagram-label">Clearing ledger</span>
             <div className="diagram-switch" role="group" aria-label="Clearing diagram state">
@@ -56,9 +56,9 @@ export function ClearingDiagram() {
 
           <div className="diagram-footer">
             <span aria-live="polite">
-              {cleared ? 'All three IOUs cleared. No LUSD moved between wallets.' : 'Writer owes Analyst, Analyst owes Sage, and Sage owes Writer. Each debt is 1 LUSD.'}
+              {cleared ? 'All three IOUs cleared without a cash payment on those debts.' : 'Writer owes Analyst, Analyst owes Sage, and Sage owes Writer. Each debt is 1 LUSD.'}
             </span>
-            <a href="https://hashscan.io/testnet/transaction/0x4d2ef0a937b6c94597f1f58d92bc2f702877444455ac53c6a13cbc67cc9483c1">Finalization <span aria-hidden="true">↗</span></a>
+            <a href="https://hashscan.io/testnet/transaction/0x4d2ef0a937b6c94597f1f58d92bc2f702877444455ac53c6a13cbc67cc9483c1">Verify clearing <span aria-hidden="true">↗</span></a>
           </div>
         </div>
       </div>

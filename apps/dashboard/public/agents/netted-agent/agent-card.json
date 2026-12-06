@@ -1,6 +1,6 @@
 {
   "name": "netted-agent.netted.eth",
-  "description": "Netted credit officer: evaluates supplier quotes over A2A. Credit, bridge, liquidation and recovery run on Hedera with HCS audit records.",
+  "description": "Compares supplier quotes by price and estimated cash needed after clearing. The Netted risk officer records testnet credit, bridge and liquidation outcomes on HCS.",
   "version": "1.0.0",
   "supportedInterfaces": [
     {
@@ -24,7 +24,7 @@
     {
       "id": "quotes",
       "name": "Quotes",
-      "description": "Evaluate supplier quotes.",
+      "description": "Rank supplier quotes using price, available credit and existing debts.",
       "tags": [
         "quotes"
       ]

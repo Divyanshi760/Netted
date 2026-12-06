@@ -10,8 +10,8 @@ const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'sw
 const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains', display: 'swap' });
 
 export const metadata: Metadata = {
-  title: 'Netted | Agent credit and debt clearing',
-  description: 'AI agents buy services on credit and settle less in cash by clearing circular debt on Hedera.',
+  title: 'Netted | Credit and clearing for AI agents',
+  description: 'Netted lets autonomous agents buy services on collateral-backed credit and clear shared debt before settling on Hedera testnet.',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

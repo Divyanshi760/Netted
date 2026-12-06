@@ -12,11 +12,11 @@ export function ProtocolFlow() {
   const [opened, setOpened] = useState(false);
 
   return (
-    <details className="rail-figure" onToggle={event => {
+    <details data-reveal className="rail-figure" onToggle={event => {
       if (event.currentTarget.open) setOpened(true);
     }}>
       <summary>Explore the protocol diagram</summary>
-      <p>Drag a node to see how purchases, clearing and the officer’s audit connect.</p>
+      <p>Follow a signed IOU from purchase to clearing and see where the officer acts. Drag nodes to explore.</p>
       {opened && <FlowDiagram />}
     </details>
   );

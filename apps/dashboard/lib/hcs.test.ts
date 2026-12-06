@@ -7,7 +7,7 @@ import { base64ToBytes, parseMessage, pairDecisions, recomputeReasonHash, type M
 const decisionBody = JSON.stringify({
   v: 1, type: 'decision', id: 'dec-1', ts: 1796421696, kind: 'credit_limit', policy: 'ai',
   subject: 'editor.netted.eth', inputs: { a: 1 }, chosen: { action: 'setCreditLimit', amount: '18.6 LUSD' },
-  reason: 'within step-up cap', llm: 'gemini',
+  reason: 'within step-up cap', llm: 'ok',
 });
 const expectedHash = keccak256(stringToHex(decisionBody));
 

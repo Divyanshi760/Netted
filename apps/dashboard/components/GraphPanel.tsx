@@ -63,7 +63,7 @@ export function GraphPanel({ labeler, read }: { labeler: Labeler; read: Async<Gr
       <Eyebrow>Debt graph</Eyebrow>
       <PanelHead
         title="Outstanding debt by agent"
-        desc="Each arrow points from debtor to creditor. The graph reads outstanding IOUs and unpaid default claims directly from the Hedera contract."
+        desc="Arrows point from the agent that owes money to the agent it must pay. Amounts come from current open IOUs and default claims on Hedera."
         meta={<Ext href={hashscan.contract()}>Hedera contract</Ext>}
       />
       <ReadStatus read={read} />
@@ -96,7 +96,7 @@ export function GraphPanel({ labeler, read }: { labeler: Labeler; read: Async<Gr
         )}
       </div>
       {nodes.length > 0 && <details className="graph-obligations">
-        <summary>View obligations as a table</summary>
+        <summary>View debts and claims as a table</summary>
         <table className="grid">
           <thead><tr><th scope="col">Debtor</th><th scope="col">Creditor</th><th scope="col">Balance</th><th scope="col">Type</th></tr></thead>
           <tbody>{model.edges.map(edge => <tr key={`${edge.source}:${edge.target}`}>

@@ -38,14 +38,14 @@ export function FeedPanel({ labeler }: { labeler: Labeler }) {
     <section id="feed" className="mt-11 scroll-mt-20">
       <Eyebrow>IOUs &amp; clearing</Eyebrow>
       <PanelHead
-        title="IOU and settlement activity"
-        desc="Review IOU issuance, clearing rounds, settlements, bridge loans, and defaults from the Netted contract. Each entry links to its transaction on HashScan."
+        title="Credit, clearing and settlement log"
+        desc="Recent Netted contract events, from signed IOUs through settlement and creditor recovery. Open any transaction to inspect its receipt."
         meta={<Ext href={hashscan.contract()}>Hedera contract</Ext>}
       />
       <ReadStatus read={read} />
       <div className="card">
         {loading && !data && !error ? (
-          <LoadingState label="reading contract logs from the mirror node…" />
+          <LoadingState label="Reading Hedera contract logs…" />
         ) : error && !data ? (
           <ErrorState error={error} retry={refresh} loading={loading} />
         ) : events.length === 0 ? (

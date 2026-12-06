@@ -1,5 +1,5 @@
 'use client';
-import { config, etherscan, hashscan } from '../lib/config';
+import { config, sepoliaExplorer, hashscan, hcsMessage } from '../lib/config';
 import { formatUnits } from 'viem';
 import { relativeTime, isoUtc, shortHex } from '../lib/format';
 import { usePolling } from '../lib/usePolling';
@@ -30,9 +30,9 @@ function ReasonCard({ row, labeler }: { row: DecisionRow; labeler: Labeler }) {
   const amount = actionLabel(d.chosen);
   const subject = correction?.correctLabel ?? labeler(d.subject);
   const tx = exec?.tx && /^0x[0-9a-f]{64}$/i.test(exec.tx) ? exec.tx : null;
-  const txLink = tx && (d.kind === 'regrow' ? etherscan.tx(tx) : hashscan.tx(tx));
+  const txLink = tx && (d.kind === 'regrow' ? sepoliaExplorer.tx(tx) : hashscan.tx(tx));
   const status = exec?.status === 'ok' ? 'Executed' : exec?.status === 'skipped' ? 'Skipped'
-    : exec?.status ?? (d.kind === 'quote' ? 'Recommendation' : 'No execution in this view');
+    : exec?.status ?? (d.kind === 'quote' ? 'Recommendation' : 'No execution record in this view');
 
   return (
     <article id={`decision-${row.decision.seq}`} className="card audit-card">
@@ -40,27 +40,27 @@ function ReasonCard({ row, labeler }: { row: DecisionRow; labeler: Labeler }) {
         <h3>{d.kind.replace(/_/g, ' ')} <span>· {subject}</span></h3>
         <span className="font-mono text-[11px]" title={isoUtc(row.decision.at)}>{relativeTime(row.decision.at)}</span>
       </div>
-      <p className="text-muted">{status}{amount ? ` · ${amount}` : ''}{d.llm === 'ok' && d.model ? ` · ${d.model}` : ''}</p>
+      <p className="text-muted">{status}{amount ? ` · ${amount}` : ''}{d.llm === 'ok' ? ' · Model selected' : ''}</p>
       {correction && row.correction && (
         <p className="audit-correction">
-          <strong>Address corrected on HCS.</strong> Seq {row.decision.seq} recorded {correction.recordedLabel ?? 'a different address'}. Seq {row.correction.seq} identifies {correction.correctLabel ?? shortHex(correction.correctAddress)} as the intended subject. <Ext href={hashscan.topicMessage(row.correction.seq)}>Read correction</Ext>
+          <strong>Address corrected on HCS.</strong> Seq {row.decision.seq} recorded {correction.recordedLabel ?? 'a different address'}. Seq {row.correction.seq} identifies {correction.correctLabel ?? shortHex(correction.correctAddress)} as the intended subject. <Ext href={hcsMessage(row.correction.seq)}>Inspect correction</Ext>
         </p>
       )}
       <div className="audit-links">
-        <Ext href={hashscan.topicMessage(row.decision.seq)}>Decision #{row.decision.seq}</Ext>
-        {row.exec && <Ext href={hashscan.topicMessage(row.exec.seq)}>Execution #{row.exec.seq}</Ext>}
-        {tx && txLink && <Ext href={txLink}>Transaction {shortHex(tx, 8, 4)}</Ext>}
-        {row.exec && <span className={row.hashMatch ? 'text-muted' : 'text-danger'}>{row.hashMatch ? 'HCS hash matches' : 'HCS hash mismatch'}</span>}
+        <Ext href={hcsMessage(row.decision.seq)}>Inspect decision #{row.decision.seq}</Ext>
+        {row.exec && <Ext href={hcsMessage(row.exec.seq)}>Inspect outcome #{row.exec.seq}</Ext>}
+        {tx && txLink && <Ext href={txLink}>View transaction {shortHex(tx, 8, 4)}</Ext>}
+        {row.exec && <span className={row.hashMatch ? 'text-muted' : 'text-danger'}>{row.hashMatch ? 'Matches HCS outcome hash' : 'HCS outcome hash differs'}</span>}
       </div>
       <details className="audit-details">
-        <summary>Original decision and hash</summary>
+        <summary>Rationale, candidates and decision hash</summary>
         <p>{d.reason || 'No reason was recorded.'}</p>
-        {d.alternatives?.length ? <p>Alternatives: {d.alternatives.join(', ')}</p> : null}
-        <p>Policy: {d.policy} · {
-          d.llm === 'none' ? 'Deterministic (no model decision needed)'
-          : d.llm === 'ok' ? `Model decided${d.model ? ` (${d.model})` : ''}`
-          : d.llm === 'fallback' ? 'Model consulted, fell back to deterministic'
-          : `Model status: ${d.llm}`
+        {d.alternatives?.length ? <p>Other candidates · {d.alternatives.join(', ')}</p> : null}
+        <p>Policy · {d.policy === 'ai' ? 'Risk-aware' : d.policy} · {
+          d.llm === 'none' ? 'Rules selected the action'
+          : d.llm === 'ok' ? 'Model selected from eligible actions'
+          : d.llm === 'fallback' ? 'Model consulted, rules selected the action'
+          : `Model status · ${d.llm}`
         }</p>
         <p><code title={row.recomputedHash}>{shortHex(row.recomputedHash, 12, 8)}</code> <CopyValue value={row.recomputedHash} label="decision hash" /></p>
         {tx && <p><code title={tx}>{shortHex(tx, 12, 8)}</code> <CopyValue value={tx} label="transaction hash" /></p>}
@@ -79,8 +79,8 @@ export function ReasoningPanel({ labeler }: { labeler: Labeler }) {
   return (
     <section id="reasoning">
       <PanelHead
-        title="Officer decisions and execution"
-        desc="Decision and execution records come from Hedera Consensus Service. Hash checks use the original decision bytes. The explorer receipt shows what executed."
+        title="Risk officer decisions and outcomes"
+        desc="Hedera Consensus Service (HCS) records what the officer chose and what happened next. The dashboard compares the decision’s hash with the HCS outcome. The transaction shows what ran on-chain."
         meta={<Ext href={hashscan.topic()}>HCS audit topic</Ext>}
       />
       <ReadStatus read={read} />

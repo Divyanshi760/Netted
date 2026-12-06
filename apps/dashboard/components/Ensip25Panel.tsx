@@ -1,5 +1,5 @@
 'use client';
-import { config, etherscan, ensApp } from '../lib/config';
+import { config, sepoliaExplorer, ensApp } from '../lib/config';
 import { shortHex } from '../lib/format';
 import { usePolling } from '../lib/usePolling';
 import { fetchAgentRegistrations, fetchLinkedAccounts, type AgentRegistration, type LinkedAccount } from '../lib/ens';
@@ -20,11 +20,11 @@ function LinkedAccountsBlock() {
   return (
     <div className="mt-4">
       <ReadStatus read={read} />
-      <div className="text-[11px] uppercase tracking-wide text-dim mb-2">ENSIP-28 · linked accounts (signed consent, read live)</div>
+      <div className="text-[11px] uppercase tracking-wide text-dim mb-2">ENSIP-28 · ENS account consent</div>
       <div className="card overflow-x-auto">
         <table className="grid">
           <thead>
-            <tr><th>Name</th><th>Chain</th><th>Account</th><th className="text-center">Signature valid</th><th>Expires</th><th className="text-center">≤ 2y</th></tr>
+            <tr><th>Name</th><th>Chain</th><th>Account</th><th className="text-center">Signature valid</th><th>Expires</th><th className="text-center">Within 2y cap</th></tr>
           </thead>
           <tbody>
             {rows.map((r) => (
@@ -41,7 +41,7 @@ function LinkedAccountsBlock() {
         </table>
       </div>
       <p className="mt-2 text-dim text-[11.5px]">
-        Each row is an <span className="font-mono">accounts[chainId]</span> entry with its per-account proof decoded from the ENSIP-24 data record and verified by <span className="font-mono">ecrecover</span> over the EIP-712 <span className="font-mono">Consent</span> (domain chainId {ENS_CHAIN_ID_LABEL}). “≤ 2y” enforces the ENSIP-28 maximum validity.
+        Each <span className="font-mono">accounts[chainId]</span> entry has a signed proof. The dashboard uses <span className="font-mono">ecrecover</span> to check EIP-712 <span className="font-mono">Consent</span> on Sepolia ({ENS_CHAIN_ID_LABEL}) and reports expiry separately.
       </p>
     </div>
   );
@@ -60,8 +60,8 @@ export function Ensip25Panel() {
     <section id="identity" className="mt-11 scroll-mt-20">
       <Eyebrow>ENSIP-25 · ERC-8004 identity</Eyebrow>
       <PanelHead
-        title="Agent identity and account verification"
-        desc="ENSIP-25 records link agent names to ERC-8004 registrations. ENSIP-28 records identify the accounts each agent has signed for. This view checks the registered subset on Sepolia. Financial membership is tracked separately on Hedera."
+        title="ENS identity and linked accounts"
+        desc="ENSIP-25 lets an ENS name attest to an ERC-8004 registration. ENSIP-28 lets account holders sign consent to a cross-chain link. These records cover selected names. Financial membership is tracked on Hedera."
       />
 
       <ReadStatus read={read} />
@@ -70,7 +70,7 @@ export function Ensip25Panel() {
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[12.5px]">
             <div>
               <span className="text-dim">IdentityRegistry</span>{' '}
-              <Ext href={etherscan.address(registry)} className="font-mono text-[12px]">{shortHex(registry)}</Ext>
+              <Ext href={sepoliaExplorer.address(registry)} className="font-mono text-[12px]">{shortHex(registry)}</Ext>
             </div>
             <div>
               <span className="text-dim">Chain</span>{' '}
@@ -86,7 +86,7 @@ export function Ensip25Panel() {
 
       <div className="card">
         {loading && !data && !error ? (
-          <LoadingState label="reading agent-registration records on Sepolia…" />
+          <LoadingState label="Reading ENS identity records on Sepolia…" />
         ) : error && !data ? (
           <ErrorState error={error} retry={refresh} loading={loading} />
         ) : regs.length === 0 ? (
@@ -97,10 +97,10 @@ export function Ensip25Panel() {
               <thead>
                 <tr>
                   <th>Agent name</th>
-                  <th>agentId</th>
-                  <th className="text-center">Verified (= “1”)</th>
-                  <th>register tx</th>
-                  <th>record tx</th>
+                  <th>Agent ID</th>
+                  <th className="text-center">ENS attestation</th>
+                  <th>Registry transaction</th>
+                  <th>ENS record write</th>
                 </tr>
               </thead>
               <tbody>
@@ -115,8 +115,8 @@ export function Ensip25Panel() {
                       <span className="font-mono text-[12px] mr-1.5">{r.value ?? 'Not available'}</span>
                       <Check ok={r.verified} />
                     </td>
-                    <td>{r.registerTx ? <Ext href={etherscan.tx(r.registerTx)} className="font-mono text-[11px]">{shortHex(r.registerTx)}</Ext> : <Na />}</td>
-                    <td>{r.recordTx ? <Ext href={etherscan.tx(r.recordTx)} className="font-mono text-[11px]">{shortHex(r.recordTx)}</Ext> : <Na />}</td>
+                    <td>{r.registerTx ? <Ext href={sepoliaExplorer.tx(r.registerTx)} className="font-mono text-[11px]">{shortHex(r.registerTx)}</Ext> : <Na />}</td>
+                    <td>{r.recordTx ? <Ext href={sepoliaExplorer.tx(r.recordTx)} className="font-mono text-[11px]">{shortHex(r.recordTx)}</Ext> : <Na />}</td>
                   </tr>
                 ))}
               </tbody>
@@ -125,7 +125,7 @@ export function Ensip25Panel() {
         )}
       </div>
       <p className="mt-2.5 text-dim text-[11.5px]">
-        “Verified” reads <span className="font-mono">text(name, agent-registration[&lt;registry&gt;][&lt;agentId&gt;])</span> through the Universal Resolver; a non-empty value (we set <span className="font-mono">“1”</span>) means the name asserts ownership of that ERC-8004 registry entry. No transaction is sent.
+        The dashboard reads <span className="font-mono">text(name, agent-registration[&lt;registry&gt;][&lt;agentId&gt;])</span> via the ENS Universal Resolver. A value of <span className="font-mono">“1”</span> is the ENS name’s attestation for that registry entry.
       </p>
       <LinkedAccountsBlock />
     </section>

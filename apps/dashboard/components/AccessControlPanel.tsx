@@ -1,5 +1,5 @@
 'use client';
-import { config, etherscan } from '../lib/config';
+import { config, sepoliaExplorer } from '../lib/config';
 import { shortHex } from '../lib/format';
 import { usePolling } from '../lib/usePolling';
 import { loadEnsSetup, fetchFleetLabels, fetchAccessProof, DYNAMIC_KEYS, type AccessProof } from '../lib/ens';
@@ -39,8 +39,8 @@ export function AccessControlPanel() {
     <section id="access" className="mt-11 scroll-mt-20">
       <Eyebrow>ENS access control</Eyebrow>
       <PanelHead
-        title="Permissions for five ENS records"
-        desc="The Netted agent can update five records on each member’s resolver. The owner retains administrator rights. Read-only calls to Sepolia verify the permissions below."
+        title="Who can update ENS records"
+        desc="The officer has delegated access to five credit and status records on configured ENS resolvers. The owner retains administrator rights. Sepolia simulations check the permissions for each resolver below."
       />
 
       <ReadStatus read={read} />
@@ -48,18 +48,18 @@ export function AccessControlPanel() {
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[12.5px]">
           <div>
             <span className="text-dim">Agent</span>{' '}
-            <Ext href={etherscan.address(config.nettedAgentAddress)} className="font-mono text-[12px]">
+            <Ext href={sepoliaExplorer.address(config.nettedAgentAddress)} className="font-mono text-[12px]">
               {shortHex(config.nettedAgentAddress)}
             </Ext>
           </div>
           <div>
             <span className="text-dim">Owner</span>{' '}
-            <Ext href={etherscan.address(config.ensOwnerAddress)} className="font-mono text-[12px]">
+            <Ext href={sepoliaExplorer.address(config.ensOwnerAddress)} className="font-mono text-[12px]">
               {shortHex(config.ensOwnerAddress)}
             </Ext>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-dim">The 5 keys</span>
+            <span className="text-dim">Delegated keys</span>
             <div className="flex flex-wrap gap-1.5">
               {DYNAMIC_KEYS.map((k) => (
                 <span key={k} className="font-mono text-[11px] px-2 py-0.5 rounded border border-accent-line text-accent bg-accent-soft">{k}</span>
@@ -71,7 +71,7 @@ export function AccessControlPanel() {
 
       <div className="card">
         {loading && !data && !error ? (
-          <LoadingState label="running role proofs on Sepolia…" />
+          <LoadingState label="Checking ENS resolver permissions on Sepolia…" />
         ) : error && !data ? (
           <ErrorState error={error} retry={refresh} loading={loading} />
         ) : proofs.length === 0 ? (
@@ -82,9 +82,9 @@ export function AccessControlPanel() {
               <thead>
                 <tr>
                   <th>Member resolver</th>
-                  <th className="text-center">Scoped writes allowed</th>
-                  <th className="text-center">Description write rejected</th>
-                  <th className="text-center">No blanket write access</th>
+                  <th className="text-center">Delegated keys writable</th>
+                  <th className="text-center">Description protected</th>
+                  <th className="text-center">No global text access</th>
                   <th className="text-center">Owner holds admin</th>
                   <th>Resolver</th>
                 </tr>
@@ -100,7 +100,7 @@ export function AccessControlPanel() {
                     <td className="text-center"><Check ok={p.descriptionReverts} /></td>
                     <td className="text-center"><Check ok={p.noBlanketWrite} /></td>
                     <td className="text-center"><Check ok={p.ownerHasAdmin} /></td>
-                    <td><Ext href={etherscan.address(p.resolver)} className="font-mono text-[11px]">{shortHex(p.resolver)}</Ext></td>
+                    <td><Ext href={sepoliaExplorer.address(p.resolver)} className="font-mono text-[11px]">{shortHex(p.resolver)}</Ext></td>
                   </tr>
                 ))}
               </tbody>
@@ -109,8 +109,8 @@ export function AccessControlPanel() {
         )}
       </div>
       <p className="mt-2.5 text-dim text-[11.5px]">
-        “Can write” simulates <span className="font-mono">setText(name, key, …)</span> from the agent and succeeds; “Description write rejected” simulates the same for a non-granted key and fails;
-        “no blanket role” is <span className="font-mono">hasRootRoles(SET_TEXT, agent) == false</span>; “owner holds admin” is the owner holding the <span className="font-mono">SET_TEXT</span> admin role. No transaction is sent.
+        The dashboard simulates <span className="font-mono">setText(name, key, …)</span> for each delegated key and expects the description write to fail.
+        The role check <span className="font-mono">hasRootRoles(SET_TEXT, agent) == false</span> confirms the officer lacks blanket write access. The last check confirms the owner controls the <span className="font-mono">SET_TEXT</span> admin role.
       </p>
     </section>
   );
