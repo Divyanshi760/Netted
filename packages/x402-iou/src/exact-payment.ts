@@ -63,7 +63,13 @@ export function createExactPaywall(account: Account, mirrorNodeUrl: string) {
     if (attempts.has(transactionId)) return paymentRequired('Payment already submitted');
     attempts.set(transactionId, now + 600_000);
     const result = await facilitator.settle(payload, requirements);
-    if (!result.success) return paymentRequired(result.errorReason);
+    if (!result.success) {
+      // Surface the facilitator's real reason, not just the generic errorReason ("transaction_failed").
+      // The settle failure's errorMessage carries the actual Hedera cause (e.g. a submit/egress error),
+      // which is otherwise invisible to the buyer and to operators without server logs.
+      const reason = result.errorMessage ? `${result.errorReason}: ${result.errorMessage}` : result.errorReason;
+      return paymentRequired(reason);
+    }
     sold({ buyer: result.payer, amount: requirements.amount, transaction: result.transaction });
     return Response.json(data, { headers: { [PAYMENT_RESPONSE_HEADER]: encodePaymentResponseHeader(result) } });
   };
@@ -89,7 +95,21 @@ export function createExactBuyer(account: Account) {
       [PAYMENT_SIGNATURE_HEADER]: encodePaymentSignatureHeader({ ...payment, accepted, resource: required.resource }),
     } });
     const receipt = response.headers.get(PAYMENT_RESPONSE_HEADER);
-    if (!response.ok || !receipt) throw new Error(`Data purchase returned HTTP ${response.status}`);
+    if (!response.ok || !receipt) {
+      // Surface the facilitator's reason so a rejection is diagnosable. On a re-challenge the paywall
+      // sets a PAYMENT-REQUIRED header carrying { error } and a JSON body { error }; read either,
+      // defensively. Success (ok + receipt) is untouched — this only enriches the failure message.
+      let reason = '';
+      try {
+        const challenge = response.headers.get(PAYMENT_REQUIRED_HEADER);
+        if (challenge) reason = decodePaymentRequiredHeader(challenge).error ?? '';
+      } catch { /* header absent or undecodable */ }
+      if (!reason) {
+        try { reason = (JSON.parse(await response.text()) as { error?: string }).error ?? ''; }
+        catch { /* body absent or not JSON */ }
+      }
+      throw new Error(`Data purchase returned HTTP ${response.status}${reason ? `: ${reason}` : ''}`);
+    }
     const settled = decodePaymentResponseHeader(receipt);
     if (!settled.success) throw new Error('Data payment did not settle');
     return { response, amount: BigInt(accepted.amount), transaction: settled.transaction };
