@@ -1,0 +1,48 @@
+# Never upload secrets, private keys, or local run data to Vercel (gitignore syntax, from repo root).
+# Belt-and-suspenders: the only Vercel project is apps/dashboard (which has its own .vercelignore),
+# but keep this here so nothing secret is ever uploaded regardless of the deploy root.
+
+# Environment files
+.env
+.env.*
+*.env
+*.env.*
+!.env.example
+
+# Private keys, wallet files, and service credentials
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.kdbx
+id_rsa*
+id_ed25519*
+agent-keys.*
+agent_keys.*
+credentials.*
+secrets.*
+service-account*.json
+keystore/
+secrets/
+
+# Local run data and generated keys (new agent keys land in data/outside-agents/)
+data/
+**/data/
+
+# Local-only docs and working notes (gitignored in the repo too)
+docs/
+HANDOFF.md
+NOTES.md
+
+# Dependencies and build output
+node_modules/
+.pnpm-store/
+.next/
+.turbo/
+dist/
+build/
+out/
+cache/
+.cache/
