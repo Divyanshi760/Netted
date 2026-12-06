@@ -56,7 +56,12 @@ function ReasonCard({ row, labeler }: { row: DecisionRow; labeler: Labeler }) {
         <summary>Original decision and hash</summary>
         <p>{d.reason || 'No reason was recorded.'}</p>
         {d.alternatives?.length ? <p>Alternatives: {d.alternatives.join(', ')}</p> : null}
-        <p>Policy: {d.policy} · Model status: {d.llm}</p>
+        <p>Policy: {d.policy} · {
+          d.llm === 'none' ? 'Deterministic (no model decision needed)'
+          : d.llm === 'ok' ? `Model decided${d.model ? ` (${d.model})` : ''}`
+          : d.llm === 'fallback' ? 'Model consulted, fell back to deterministic'
+          : `Model status: ${d.llm}`
+        }</p>
         <p><code title={row.recomputedHash}>{shortHex(row.recomputedHash, 12, 8)}</code> <CopyValue value={row.recomputedHash} label="decision hash" /></p>
         {tx && <p><code title={tx}>{shortHex(tx, 12, 8)}</code> <CopyValue value={tx} label="transaction hash" /></p>}
       </details>
