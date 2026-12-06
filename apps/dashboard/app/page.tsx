@@ -88,7 +88,7 @@ export default function Home() {
     <div className="netted-landing">
       <a className="skip-link" href="#main">Skip to content</a>
       <SiteHeader
-        nav={[['Research', '#research'], ['Protocol', '#how'], ['Officer', '#agent'], ['Evidence', '#proof'], ['FAQ', '#faq']]}
+        nav={[['Why this exists', '#research'], ['How it works', '#how'], ['The agent', '#agent'], ['Evidence', '#proof'], ['FAQ', '#faq'], ['GitHub', 'https://github.com/Divyanshi760/Netted']]}
         cta={<Link className="netted-header-cta" href="/live">Open dashboard <span aria-hidden="true">↗</span></Link>}
       />
 
