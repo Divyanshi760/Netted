@@ -1,7 +1,7 @@
 import { decodePaymentRequiredHeader, decodePaymentResponseHeader, decodePaymentSignatureHeader,
   encodePaymentRequiredHeader, encodePaymentResponseHeader, encodePaymentSignatureHeader } from '@x402/core/http';
 import type { PaymentRequirements } from '@x402/core/types';
-import { Client, PrivateKey, createClientHederaSigner, createHederaPreflightTransfer,
+import { AccountId, Client, PrivateKey, TokenId, TransactionId, TransferTransaction, createHederaPreflightTransfer,
   createHederaSignAndSubmitTransaction, createHederaVerifyPayerSignature, extractTransactionFromPayload, inspectHederaTransaction, type ExactHederaPayloadV2 } from '@x402/hedera';
 import { ExactHederaScheme as Buyer } from '@x402/hedera/exact/client';
 import { ExactHederaScheme as Facilitator } from '@x402/hedera/exact/facilitator';
@@ -11,12 +11,48 @@ import { HEDERA_EXACT_SCHEME, HEDERA_NATIVE_NETWORK, PAYMENT_REQUIRED_HEADER,
 type Account = { accountId: string; key: string; asset: string };
 const parseKey = (value: string) => PrivateKey.fromStringECDSA(value.replace(/^0x/i, ''));
 
+// Freeze the payer's transfer against every testnet node, so the facilitator's own client can
+// submit from whichever node it picks. The stock payer client freezes on a single random node;
+// if that node is not usable by the facilitator the submit fails. Signing for all nodes lets the
+// facilitator's SDK choose and fall back across nodes during execute.
+const TESTNET_NODE_IDS = ['0.0.3', '0.0.4', '0.0.5', '0.0.6', '0.0.7', '0.0.8', '0.0.9'].map((id) => AccountId.fromString(id));
+
+function createAllNodeSigner(account: Account) {
+  const key = parseKey(account.key);
+  const payer = AccountId.fromString(account.accountId);
+  return {
+    accountId: payer.toString(),
+    createPartiallySignedTransferTransaction: async (requirements: PaymentRequirements) => {
+      const feePayer = requirements.extra?.feePayer;
+      if (typeof feePayer !== 'string') throw new Error('feePayer is required in paymentRequirements.extra');
+      const amount = BigInt(requirements.amount);
+      if (amount <= 0n) throw new Error('amount must be greater than zero');
+      const tokenId = TokenId.fromString(requirements.asset);
+      const client = Client.forTestnet();
+      try {
+        const tx = new TransferTransaction()
+          .addTokenTransfer(tokenId, payer, -amount)
+          .addTokenTransfer(tokenId, AccountId.fromString(requirements.payTo), amount)
+          .setTransactionId(TransactionId.generate(AccountId.fromString(feePayer)))
+          .setNodeAccountIds(TESTNET_NODE_IDS);
+        tx.freezeWith(client);
+        const signed = await tx.sign(key);
+        return Buffer.from(signed.toBytes()).toString('base64');
+      } finally {
+        client.close();
+      }
+    },
+  };
+}
+
 export function createExactPaywall(account: Account, mirrorNodeUrl: string) {
   const key = parseKey(account.key);
-  let client: Client | undefined;
+  // Build a fresh client per settle. The SDK submit helper closes the client it is given in a
+  // finally block, so a memoized client is closed after the first settle and every later settle
+  // then fails with "NodeAccountId not recognized" (the closed client has no usable network).
   const facilitator = new Facilitator({
     getAddresses: () => [account.accountId],
-    signAndSubmitTransaction: createHederaSignAndSubmitTransaction(() => client ??= Client.forTestnet().setOperator(account.accountId, key), key),
+    signAndSubmitTransaction: createHederaSignAndSubmitTransaction(() => Client.forTestnet().setOperator(account.accountId, key), key),
     verifyPayerSignature: createHederaVerifyPayerSignature({ mirrorNodeUrl }),
     preflightTransfer: createHederaPreflightTransfer({ mirrorNodeUrl }),
   });
@@ -76,7 +112,7 @@ export function createExactPaywall(account: Account, mirrorNodeUrl: string) {
 }
 
 export function createExactBuyer(account: Account) {
-  const buyer = new Buyer(createClientHederaSigner(account.accountId, parseKey(account.key)));
+  const buyer = new Buyer(createAllNodeSigner(account));
   return async (url: URL, seller: string, maximum: bigint, allowWrite = () => true) => {
     const first = await fetch(url, { signal: AbortSignal.timeout(8_000), redirect: 'error' });
     const challenge = first.headers.get(PAYMENT_REQUIRED_HEADER);
