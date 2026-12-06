@@ -90,6 +90,7 @@
   .panel-heading p { margin-top: 10px; max-width: 72ch; color: var(--color-muted); font-size: 14px; }
   .panel-meta { color: var(--color-dim); font: 400 12px/1.45 var(--font-jetbrains); }
   .live-ledger table.grid thead { background: var(--color-beige); }
+  :is(#access, #fleet, #identity) table.grid { display: table; }
 
   .live-footer { background: var(--color-beige); border-top: 1px solid var(--color-rule); }
   .live-footer .netted-shell {
